@@ -1,0 +1,641 @@
+/* Journal Ibadah: semua skrin. Data melalui JIDB (store.js), tarikh melalui JIH (hijri.js). */
+(function () {
+  'use strict';
+  const DB = window.JIDB, H = window.JIH;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const pd = s => { const a = s.split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); };
+  const today = () => ymd(new Date());
+  const uidNew = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const val = id => { const e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+
+  const SLOTS = [['tmalam', 'Tengah malam'], ['pagi', 'Pagi'], ['tengahari', 'Tengahari'], ['petang', 'Petang'], ['malam', 'Malam']];
+  const SLOT_AMALAN = ['pagi', 'tengahari', 'petang', 'malam', 'tmalam'];
+  const slotName = k => (SLOTS.find(s => s[0] === k) || ['', ''])[1];
+  const FARDU = [['subuh', 'Subuh', 'pagi', '05:50'], ['zohor', 'Zohor', 'tengahari', '13:05'], ['asar', 'Asar', 'petang', '16:27'], ['maghrib', 'Maghrib', 'malam', '19:02'], ['isyak', 'Isyak', 'malam', '20:16']];
+  const CATS = ['Harian', 'Anak', 'Diri', 'Pasangan', 'Keluarga', 'Amalan', 'Niat'];
+  const NIAT_SUB = ['Solat sunat', 'Puasa', 'Lain-lain'];
+  const SRC = { quran: ['Al-Quran', 'q'], hadis: ['Hadis', 'h'], kongsi: ['Amalan dikongsi', 'a'], umum: ['', ''] };
+  const ZSETS = ['Lepas solat', 'Pagi', 'Petang', 'Sebelum tidur', 'Bebas'];
+  const TABS = [['home', 'Home'], ['fam', 'Keluarga'], ['amal', 'Amalan'], ['doa', 'Doa'], ['zikir', 'Zikir'], ['haf', 'Hafalan'], ['puasa', 'Puasa'], ['cal', 'Hari Penting']];
+  const SURAH = { 1: 'Al-Fatihah', 18: 'Al-Kahfi', 32: 'As-Sajdah', 36: 'Yasin', 56: 'Al-Waqi\'ah', 67: 'Al-Mulk', 93: 'Ad-Dhuha', 94: 'Asy-Syarh', 95: 'At-Tin', 96: 'Al-\'Alaq', 97: 'Al-Qadr', 98: 'Al-Bayyinah', 99: 'Az-Zalzalah', 100: 'Al-\'Adiyat', 101: 'Al-Qari\'ah', 102: 'At-Takathur', 103: 'Al-\'Asr', 104: 'Al-Humazah', 105: 'Al-Fil', 106: 'Quraisy', 107: 'Al-Ma\'un', 108: 'Al-Kauthar', 109: 'Al-Kafirun', 110: 'An-Nasr', 111: 'Al-Masad', 112: 'Al-Ikhlas', 113: 'Al-Falaq', 114: 'An-Nas' };
+  const RAK = {
+    lazim: [1].concat(Array.from({ length: 22 }, (_, i) => 93 + i)).map(n => ({ k: 's' + n, t: SURAH[n], s: 'Surah ' + n })),
+    sunat: [{ k: 's67', t: 'Al-Mulk', s: 'Sebelum tidur' }, { k: 's18', t: 'Al-Kahfi', s: 'Hari Jumaat' }, { k: 's32', t: 'As-Sajdah', s: 'Sebelum tidur' }, { k: 's56', t: 'Al-Waqi\'ah', s: 'Surah 56' }, { k: 's36', t: 'Yasin', s: 'Surah 36' }, { k: 'a2-255', t: 'Ayat Kursi', s: 'Al-Baqarah 255' }, { k: 'a2-285', t: 'Dua ayat akhir Al-Baqarah', s: 'Al-Baqarah 285 hingga 286' }]
+  };
+
+  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, rak: 'lazim', pm: null, hpView: 'senarai', hm: null, fam: '', sheet: null };
+
+  /* ---------- pembantu data ---------- */
+  const me = () => DB.get('prof/' + S.uid) || {};
+  const isAdmin = () => !!me().admin;
+  const lib = id => DB.get('lib/' + id);
+  const libAll = () => DB.list('lib/').sort((a, b) => (a.ord || 99) - (b.ord || 99) || String(a.t).localeCompare(String(b.t)));
+  const hasBacaan = it => !!(it && (it.ar || it.img || it.rumi || it.bm || it.en || (it.q && it.q.length)));
+  /* data mushaf: ayat terpilih (data/ayat.json) dan surah penuh (data/quran/<n>.json) */
+  const Q = { ayat: null, surah: {} };
+  function qText(it) {
+    if (!it.q || !Q.ayat) return null;
+    const vs = it.q.map(r => Object.assign({ no: r[1] }, Q.ayat[r[0] + ':' + r[1]])).filter(v => v.ar);
+    if (!vs.length) return null;
+    const j = k => vs.map(v => v[k]).join(' ');
+    return { ar: vs.map(v => esc(v.ar) + ` <span class="aya">${v.no}</span>`).join(' '), ru: j('ru'), bm: j('bm'), en: j('en') };
+  }
+  async function loadSurah(k) {
+    if (Q.surah[k]) return Q.surah[k];
+    let d;
+    if (k[0] === 's') {
+      const r = await fetch('data/quran/' + k.slice(1) + '.json'); if (!r.ok) throw new Error('surah');
+      d = await r.json(); d.a = d.a.map((v, i) => Object.assign({ s: d.n, no: i + 1 }, v));
+    } else {
+      const refs = k === 'a2-255' ? [[2, 255]] : [[2, 285], [2, 286]];
+      d = { n: 0, a: refs.map(r => Object.assign({ s: r[0], no: r[1] }, (Q.ayat || {})[r[0] + ':' + r[1]])) };
+    }
+    return (Q.surah[k] = d);
+  }
+  const rakItem = k => RAK.lazim.concat(RAK.sunat).find(x => x.k === k) || { k, t: '', s: '' };
+  const tickDoc = () => DB.get('priv/' + S.uid + '/tick-' + today()) || { k: {} };
+  const puasaDoc = () => DB.get('priv/' + S.uid + '/puasa') || { d: {} };
+  function fmtTm(t) {
+    if (!t) return '';
+    const a = t.split(':'), h = +a[0], m = a[1], suf = h < 12 ? 'pg' : h < 14 ? 'tgh' : h < 19 ? 'ptg' : 'mlm';
+    return ((h % 12) || 12) + ':' + m + ' ' + suf;
+  }
+  function entryTitle(e) { if (e.t) return e.t; const it = e.id && lib(e.id); return it ? it.t : 'Amalan'; }
+  function slotRows(uid, slot, fardu) {
+    const p = DB.get('prof/' + uid) || {};
+    let rows = (p.tl || []).filter(e => e.slot === slot).map((e, i) => Object.assign({ o: i }, e));
+    if (fardu) FARDU.filter(f => f[2] === slot).forEach(f => rows.push({ k: 'f-' + f[0], t: f[1], tm: f[3], fz: 1, o: -1 }));
+    return rows.sort((a, b) => (a.tm || '99') < (b.tm || '99') ? -1 : (a.tm || '99') > (b.tm || '99') ? 1 : a.o - b.o);
+  }
+  function setTl(fn) { const p = me(); p.tl = fn(p.tl || []); DB.put('prof/' + S.uid, p); }
+  function puasaCount(doc) { const hy = (H.hij(new Date()) || {}).y; return Object.keys(doc.d).filter(k => (H.hij(pd(k)) || {}).y === hy).length; }
+  function puasaJenis(dstr) {
+    const d = pd(dstr), h = H.hij(d);
+    if (h && h.m === 9) return 'Ramadan';
+    const e = H.ev(h); if (e && /Asyura|Tasu|Arafah/.test(e[0])) return e[0];
+    if (H.putih(h)) return 'Hari putih';
+    if (d.getDay() === 1 || d.getDay() === 4) return 'Isnin dan Khamis';
+    return 'Lain-lain';
+  }
+  function setPuasa(dstr, jenis) {
+    const doc = puasaDoc();
+    if (jenis) doc.d[dstr] = jenis; else delete doc.d[dstr];
+    DB.put('priv/' + S.uid + '/puasa', doc);
+    DB.merge('prof/' + S.uid, { puasaN: puasaCount(doc), puasaHari: doc.d[today()] ? today() : '', hy: (H.hij(new Date()) || {}).y || 0 });
+  }
+  /* Rumi ke Jawi ikut peraturan ringkas. Tak sempurna; pengguna boleh betulkan. */
+  function jawi(nama) {
+    const D2 = { ng: 'ڠ', ny: 'ڽ', sy: 'ش', kh: 'خ', gh: 'غ' };
+    const C = { b: 'ب', c: 'چ', d: 'د', f: 'ف', g: 'ݢ', h: 'ه', j: 'ج', k: 'ک', l: 'ل', m: 'م', n: 'ن', p: 'ڤ', q: 'ق', r: 'ر', s: 'س', t: 'ت', v: 'ۏ', w: 'و', y: 'ي', z: 'ز', x: 'کس' };
+    return String(nama || '').toLowerCase().split(/\s+/).filter(Boolean).map(w => {
+      w = w.replace(/[^a-z]/g, ''); let out = '';
+      for (let i = 0; i < w.length; i++) {
+        const two = w.substr(i, 2), ch = w[i], first = i === 0, last = i === w.length - 1;
+        if (D2[two]) { out += D2[two]; i++; continue; }
+        if (C[ch]) { out += C[ch]; continue; }
+        if (ch === 'a') out += first ? 'ا' : last ? 'ا' : '';
+        else if (ch === 'i' || ch === 'e') out += first ? 'اي' : 'ي';
+        else if (ch === 'o' || ch === 'u') out += first ? 'او' : 'و';
+      }
+      return out;
+    }).join(' ');
+  }
+  function resize(file, max, q) {
+    return new Promise((ok, no) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const sc = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', q));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); no(new Error('gambar')); };
+      img.src = url;
+    });
+  }
+  let toastT = 0;
+  function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
+
+  /* ---------- kepingan paparan ---------- */
+  const avatar = (p, cls) => `<span class="av ${cls || ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(String(p.name || '?').slice(0, 2))}</span>`;
+  const srcTag = it => { const s = SRC[it.src] || SRC.umum; return s[0] ? `<span class="tag ${s[1]}">${s[0]}</span>` : ''; };
+  function bacaan(it) {
+    let h = '';
+    const qt = qText(it), rumi = it.rumi || (qt && qt.ru), bm = it.bm || (qt && qt.bm), en = it.en || (qt && qt.en);
+    if (qt) h += `<div class="arab">${qt.ar}</div>`;
+    else if (it.ar) h += `<div class="arab">${esc(it.ar)}</div>`;
+    else if (it.img) h += /^i:/.test(it.img) ? `<img class="arimg" data-img="${esc(it.img.slice(2))}" alt="Ayat Arab">` : `<img class="arimg" src="${esc(it.img)}" alt="Ayat Arab">`;
+    else if (it.q) h += '<div class="sm">Memuatkan ayat…</div>';
+    if (rumi) h += `<div class="rumi">${esc(rumi)}</div>`;
+    if (bm) h += `<div class="tx bm"><b>BM</b>${esc(bm)}</div>`;
+    if (en) h += `<div class="tx en"><b>EN</b>${esc(en)}</div>`;
+    if (it.ref) h += `<div class="sm">${esc(it.ref)}</div>`;
+    return h;
+  }
+  const head = (t, s, right) => `<div class="ph-head"><div>${s ? `<div class="s">${esc(s)}</div>` : ''}<div class="t">${esc(t)}</div></div>${right || ''}</div>`;
+  const modeBtn = () => '<button class="mode" data-act="design" aria-label="Tukar design"><svg class="ic"><use href="#i-mode"/></svg></button>';
+  const opts = (arr, cur) => arr.map(o => { const v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
+  const field = (id, label, inner) => `<div class="field"><label for="${id}">${label}</label>${inner}</div>`;
+
+  /* ---------- pintu masuk: kod keluarga, pilih profil, daftar ---------- */
+  function vGate() {
+    const profs = DB.list('prof/');
+    const top = '<div class="hero"><span class="lbl">Jurnal ibadah keluarga</span><span class="bk">Journal<br>Ibadah</span><span class="rule"></span></div>'
+      + (DB.remote ? '' : '<p class="sm" style="text-align:center">Mod cuba: data disimpan dalam phone ni sahaja dan akan bermula semula bila sync keluarga dihidupkan.</p>');
+    if (S.gate === 'kod') {
+      const baru = !DB.remote && !DB.get('meta/kod');
+      return top + `<div class="box gate">${field('g-kod', 'Kod keluarga', '<input id="g-kod" autocomplete="off" autocapitalize="characters">')}
+        <p class="sm">${baru ? 'Kau orang pertama. Tetapkan satu kod yang akan dikongsi dengan keluarga.' : 'Masukkan kod yang dikongsi dalam keluarga.'}</p>
+        <button class="btn wide" data-act="gKod">Teruskan</button></div>`;
+    }
+    if (S.gate === 'pilih') {
+      return top + `<div class="box"><span class="lbl">Siapa kau?</span>${profs.map(p => `<button class="row" data-act="gPilih" data-u="${esc(p._id)}">${avatar(p)}<span class="grow ttl">${esc(p.name)}</span><span class="go">›</span></button>`).join('') || '<p class="sm">Belum ada profil.</p>'}</div>
+        <button class="btn wide" data-act="gBaru">Daftar profil baru</button>`;
+    }
+    if (S.gate === 'pin') {
+      const p = DB.get('prof/' + S.gateUid) || {};
+      return top + `<div class="box gate"><div class="row">${avatar(p)}<span class="grow ttl">${esc(p.name)}</span></div>${field('g-pin', 'PIN 4 angka', '<input id="g-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">')}
+        <button class="btn wide" data-act="gPin">Masuk</button><button class="btn ghost wide" data-act="gBalik">Bukan aku</button></div>`;
+    }
+    return top + profForm(null);
+  }
+  function profForm(p) {
+    const e = p || {};
+    return `<div class="box">
+      <button class="av big" data-act="pickPhoto" id="pf-prev">${S.photo || e.photo ? `<img src="${esc(S.photo || e.photo)}" alt="">` : '+ Gambar'}</button>
+      <input type="file" id="pf-file" accept="image/*" hidden>
+      ${field('pf-name', 'Nama panggilan', `<input id="pf-name" value="${esc(e.name || '')}" autocomplete="off">`)}
+      ${field('pf-jawi', 'Nama Jawi (dijana sendiri, betulkan kalau salah)', `<input id="pf-jawi" class="jawi-in" value="${esc(e.jawi || '')}" autocomplete="off">`)}
+      ${field('pf-rel', 'Hubungan', `<input id="pf-rel" value="${esc(e.rel || '')}" placeholder="cth: adik Mira" autocomplete="off">`)}
+      ${field('pf-bio', 'Biodata ringkas', `<textarea id="pf-bio">${esc(e.bio || '')}</textarea>`)}
+      ${p ? '' : field('pf-pin', 'PIN 4 angka (pilih sendiri)', '<input id="pf-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">')}
+      <button class="btn wide" data-act="${p ? 'pfSave' : 'gDaftar'}">${p ? 'Simpan' : 'Daftar'}</button>
+      ${p ? '<button class="btn ghost wide" data-act="keluar">Keluar dari profil ni</button>' : (DB.list('prof/').length ? '<button class="btn ghost wide" data-act="gBalik">Kembali</button>' : '')}
+    </div>`;
+  }
+
+  /* ---------- Home ---------- */
+  function vHome() {
+    const p = me(), now = new Date(), h = H.hij(now), e = H.ev(h), tk = tickDoc().k, pu = !!puasaDoc().d[today()];
+    let isl;
+    if (e) isl = `<b>${esc(e[0])}</b>${esc(e[1])}`;
+    else {
+      const nx = H.akanDatang(now, 1)[0], sn = H.sunat(now, h);
+      isl = (sn ? `<b>Sunat puasa hari ini</b>${sn === 'Hari putih' ? 'Hari putih, 13 hingga 15 setiap bulan Hijri.' : 'Hari ' + sn + '.'} ` : '') +
+        (nx ? `${sn ? '<br>' : '<b>Seterusnya: ' + esc(nx.nama) + '</b>'}${sn ? 'Seterusnya: ' + esc(nx.nama) + ', ' : ''}${nx.date.getDate()} ${H.MM[nx.date.getMonth()]} (${nx.lagi} hari lagi).` : '');
+    }
+    let tl = '';
+    SLOTS.forEach(sl => {
+      const rows = slotRows(S.uid, sl[0], true), boleh = rows.some(r => r.id && hasBacaan(lib(r.id)));
+      tl += `<div class="tr sl"><span class="tm">${sl[0] === 'tmalam' ? '12:00 pg' : ''}</span><span class="ln"></span><span class="ttl">${sl[1]}</span>${boleh ? `<button class="rd" data-act="baca" data-s="${sl[0]}">Baca semua ›</button>` : '<span></span>'}</div>`;
+      rows.forEach(r => {
+        tl += `<div class="tr ${r.fz ? 'fz ' : ''}${tk[r.k] ? 'dn' : ''}"><span class="tm">${fmtTm(r.tm)}</span><span class="ln"></span>` +
+          (r.fz ? `<span class="ttl">${esc(r.t)}</span>` : `<button class="ttl nm" data-act="entry" data-k="${esc(r.k)}">${esc(entryTitle(r))}</button>`) +
+          `<button class="ck ${tk[r.k] ? 'on' : ''}" data-act="tick" data-k="${esc(r.k)}" aria-label="Tanda dah buat">${tk[r.k] ? '✓' : ''}</button></div>`;
+      });
+    });
+    return `<div class="ph-head" style="justify-content:flex-end">${modeBtn()}<button class="who" data-act="profil" aria-label="Profil">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(String(p.name || '?').slice(0, 1))}</button></div>
+      <div class="hero"><span class="lbl">Jurnal ibadah keluarga</span><span class="bk">Journal<br>Ibadah</span><span class="rule"></span>
+        <span class="salam">السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ</span>
+        <span class="idn">${avatar(p, 'pf')}<span class="jnama">${esc(p.jawi || p.name || '')}</span></span></div>
+      <div class="day"><span class="l">${H.fmtM(now)}</span><span class="h">${esc(H.fmtH(h))}</span>
+        ${isl ? `<span class="isl">${isl}</span>` : ''}
+        <button class="glass" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button></div>
+      <div class="box"><div class="row" style="min-height:0"><span class="lbl grow">Hari aku</span><button class="btn ghost" data-act="addCustom">+ Amalan</button></div>
+        <div class="tl">${tl}</div><p class="sm">Waktu solat masih anggaran; waktu ikut zon JAKIM akan disambung.</p></div>` + (() => {
+        const pos = (DB.get('priv/' + S.uid + '/haf') || {}).pos; if (!pos) return '';
+        return `<div class="box"><span class="lbl">Sambung hafalan</span><div class="row" style="min-height:0"><span class="grow ttl">${esc(rakItem(pos.k).t)}, ayat ${pos.no}</span><button class="btn" data-act="hafOpen" data-k="${esc(pos.k)}">Sambung</button></div></div>`;
+      })();
+  }
+
+  /* ---------- Amalan (cadangan ikut waktu) ---------- */
+  function vAmal() {
+    const mine = new Set((me().tl || []).map(e => e.id).filter(Boolean)), all = libAll();
+    let tl = '';
+    SLOT_AMALAN.forEach(sk => {
+      const its = all.filter(i => i.slot === sk);
+      tl += `<div class="tr sl"><span class="tm"></span><span class="ln"></span><span class="ttl">${slotName(sk)}</span><span></span></div>`;
+      tl += its.map(i => `<div class="tr ${mine.has(i._id) ? 'dn' : ''}"><span class="tm"></span><span class="ln"></span><button class="ttl nm" data-act="lihat" data-id="${esc(i._id)}">${esc(i.t)}</button>` +
+        (mine.has(i._id) ? '<span class="add on">✓</span>' : `<button class="add" data-act="addLib" data-id="${esc(i._id)}" aria-label="Tambah ke garis masa">+</button>`) + '</div>').join('') ||
+        '<div class="tr"><span class="tm"></span><span class="ln"></span><span class="sm">Belum ada cadangan</span><span></span></div>';
+    });
+    return head('Amalan', 'Cadangan ikut waktu') + `<div class="box"><div class="tl">${tl}</div></div>`;
+  }
+
+  /* ---------- Doa (termasuk Niat dan peti lulus) ---------- */
+  function vDoa() {
+    const adm = isAdmin(), cad = DB.list('cad/');
+    let list = libAll().filter(i => S.doaCat === 'Semua' ? i.cat !== 'Niat' : i.cat === S.doaCat);
+    if (S.doaCat === 'Niat') list = list.filter(i => (i.sub || NIAT_SUB[0]) === S.niatSub);
+    const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
+        <span class="ttl">${esc(c.t)}</span><span class="sm">Dari ${esc((DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${bacaan(c)}
+        <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div></div>`).join('')}</div>` : '';
+    const mineCad = !adm ? cad.filter(c => c.by === S.uid) : [];
+    return head('Doa', '', `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`) + inbox +
+      (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '') +
+      `<div class="menu">${['Semua'].concat(CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
+      (S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
+      (list.length ? `<div class="box">${list.map(i => S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <button class="row" style="min-height:0" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>${bacaan(i)}
+          <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div></div>`
+        : `<button class="row" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`).join('')}</div>`
+        : '<p class="empty">Belum ada dalam kategori ni.</p>');
+  }
+  function doaForm(o) {
+    const e = o.item || {}, adm = isAdmin();
+    S.formImg = e.img || '';
+    return `<div class="in">${head(o.item ? 'Edit doa' : adm ? 'Tambah doa' : 'Cadang doa', adm ? '' : 'Keluar lepas Mira luluskan')}
+      ${field('f-t', 'Tajuk', `<input id="f-t" value="${esc(e.t || '')}">`)}
+      ${field('f-cat', 'Kategori', `<select id="f-cat">${opts(CATS, e.cat || 'Harian')}</select>`)}
+      ${field('f-sub', 'Jenis niat (kalau kategori Niat)', `<select id="f-sub">${opts(NIAT_SUB, e.sub || NIAT_SUB[0])}</select>`)}
+      ${field('f-slot', 'Waktu dicadangkan', `<select id="f-slot">${opts([['', 'Tiada waktu khusus']].concat(SLOT_AMALAN.map(s => [s, slotName(s)])), e.slot || '')}</select>`)}
+      ${field('f-src', 'Sumber', `<select id="f-src">${opts([['kongsi', 'Amalan dikongsi (social media)'], ['quran', 'Al-Quran'], ['hadis', 'Hadis'], ['umum', 'Tiada label']], e.src || 'kongsi')}</select>`)}
+      ${field('f-ref', 'Rujukan (surah, ayat atau perawi)', `<input id="f-ref" value="${esc(e.ref || '')}">`)}
+      <div class="field"><label>Gambar ayat Arab (screenshot, dipotong)</label><button class="btn ghost" data-act="pickImg" style="align-self:flex-start">${e.img ? 'Tukar gambar' : 'Pilih gambar'}</button><input type="file" id="f-file" accept="image/*" hidden><div id="f-prev">${e.img ? (/^i:/.test(e.img) ? `<img class="arimg" data-img="${esc(e.img.slice(2))}" alt="">` : `<img class="arimg" src="${esc(e.img)}" alt="">`) : ''}</div></div>
+      ${field('f-rumi', 'Rumi', `<textarea id="f-rumi">${esc(e.rumi || '')}</textarea>`)}
+      ${field('f-bm', 'Maksud BM', `<textarea id="f-bm">${esc(e.bm || '')}</textarea>`)}
+      ${field('f-en', 'Maksud EN', `<textarea id="f-en">${esc(e.en || '')}</textarea>`)}
+      <button class="btn wide" data-act="formSave" data-id="${esc(o.id || '')}" data-cad="${esc(o.cad || '')}">${adm ? 'Simpan' : 'Hantar cadangan'}</button>
+      <button class="btn ghost wide" data-act="tutup">Batal</button></div>`;
+  }
+
+  /* ---------- Keluarga ---------- */
+  function vFam() {
+    const profs = DB.list('prof/'), hy = (H.hij(new Date()) || {}).y;
+    const pn = p => (p.hy === hy ? p.puasaN || 0 : 0);
+    if (S.fam) {
+      const p = DB.get('prof/' + S.fam); if (!p) { S.fam = ''; return vFam(); }
+      let tl = '';
+      SLOTS.forEach(sl => {
+        const rows = slotRows(S.fam, sl[0], false); if (!rows.length) return;
+        tl += `<div class="tr sl"><span class="tm"></span><span class="ln"></span><span class="ttl">${sl[1]}</span><span></span></div>` +
+          rows.map(r => `<button class="tr" data-act="famEntry" data-k="${esc(r.k)}"><span class="tm">${fmtTm(r.tm)}</span><span class="ln"></span><span class="ttl nm">${esc(entryTitle(r))}</span><span class="go">›</span></button>`).join('');
+      });
+      return head(p.name, p.rel || '', '<button class="btn ghost" data-act="famBack">‹ Semua</button>') +
+        `<div class="box"><div class="row" style="min-height:0">${avatar(p, 'pf')}<span class="grow"><span class="ttl">${esc(p.name)}</span><br><span class="sm">${esc(p.bio || '')}</span></span></div>
+          <div class="pz"><span class="c num">${pn(p)}</span><span class="grow sm">hari berpuasa<br>sepanjang tahun ${hy || ''}H</span></div>
+          ${p.puasaHari === today() ? '<span class="tag r" style="align-self:flex-start">Puasa hari ini</span>' : ''}
+          ${isAdmin() && S.fam !== S.uid ? `<button class="btn ghost" style="align-self:flex-start" data-act="pinReset" data-u="${esc(S.fam)}">Set semula PIN</button>` : ''}</div>
+        <div class="box"><span class="lbl">Hari ${esc(p.name)}</span>${tl ? `<div class="tl">${tl}</div>` : '<p class="sm">Belum ada amalan dalam garis masa.</p>'}</div>`;
+    }
+    return head('Keluarga', profs.length + ' ahli berdaftar') + `<div class="box">${profs.map(p => `<button class="row" data-act="fam" data-u="${esc(p._id)}">${avatar(p)}
+      <span class="grow"><span class="ttl">${esc(p.name)}${p._id === S.uid ? ' (aku)' : ''}</span><br><span class="sm">${(p.tl || []).length} amalan${p.rel ? ' · ' + esc(p.rel) : ''}</span></span>
+      <span class="fs"><span class="sm num">${pn(p)} hari puasa</span>${p.puasaHari === today() ? '<span class="tag r">Puasa hari ini</span>' : ''}</span></button>`).join('')}</div>` +
+      (window.JI_CONFIG.api ? '' : '<p class="sm">Mod tempatan: profil keluarga lain akan muncul lepas app disambung ke Sheet.</p>');
+  }
+
+  /* ---------- Zikir & Tasbih ---------- */
+  function vZikir() {
+    const its = libAll().filter(i => i.zikir === S.zset), cnt = DB.ls.get('tasbih-' + today(), {});
+    if (S.zi >= its.length) S.zi = 0;
+    const it = its[S.zi], n = it ? cnt[it._id] || 0 : 0, tgt = it ? it.n || 33 : 33, pct = Math.min(100, Math.round(n / tgt * 100));
+    return head('Zikir & Tasbih') + `<div class="menu">${ZSETS.map(z => `<button class="${z === S.zset ? 'on' : ''}" data-act="zset" data-c="${z}">${z}</button>`).join('')}</div>` +
+      (it ? `<button class="box tasbih" data-act="kira" data-id="${esc(it._id)}" aria-label="Kira satu">
+          ${it.ar ? `<div class="arab" style="text-align:center">${esc(it.ar)}</div>` : ''}<div class="rumi">${esc(it.rumi || it.t)}</div>
+          <div class="ring" style="background:conic-gradient(var(--pine) ${pct}%,var(--line) 0)"><div><span class="c num">${n}</span><span class="sm num">daripada ${tgt}</span></div></div>
+          <span class="sm">Tekan mana-mana dalam kotak ni untuk kira</span></button>
+        ${it.bm ? `<div class="tx bm"><b>BM</b>${esc(it.bm)}</div>` : ''}${it.en ? `<div class="tx en"><b>EN</b>${esc(it.en)}</div>` : ''}
+        <div class="btns"><button class="btn ghost" data-act="reset" data-id="${esc(it._id)}">Ulang dari 0</button></div>
+        <div class="box">${its.map((x, i) => `<button class="row" data-act="zi" data-i="${i}"><span class="grow ttl" ${i === S.zi ? 'style="color:var(--pine)"' : ''}>${esc(x.t)}</span><span class="sm num">${cnt[x._id] || 0} / ${x.n || 33}</span></button>`).join('')}</div>`
+        : '<p class="empty">Belum ada zikir dalam set ni.</p>');
+  }
+
+  /* ---------- Hafalan ---------- */
+  function vHaf() {
+    const st = (DB.get('priv/' + S.uid + '/haf') || { s: {} }).s, all = RAK.lazim.concat(RAK.sunat);
+    const hafal = all.filter(x => st[x.k] === 'hafal').length;
+    const tag = k => st[k] === 'hafal' ? '<span class="tag q">Hafal</span>' : st[k] === 'sedang' ? '<span class="tag a">Sedang hafal</span>' : '<span class="tag r">Belum mula</span>';
+    const body = S.rak === 'harian' ? `<div class="box">${ZSETS.map(z => `<button class="row" data-act="keZikir" data-c="${z}"><span class="grow ttl">Zikir ${z.toLowerCase()}</span><span class="go">›</span></button>`).join('')}</div>`
+      : `<div class="box">${RAK[S.rak].map(x => `<button class="row" data-act="hafOpen" data-k="${x.k}"><span class="grow"><span class="ttl">${esc(x.t)}</span><br><span class="sm">${esc(x.s)}</span></span>${tag(x.k)}</button>`).join('')}</div>`;
+    return head('Hafalan', hafal + ' daripada ' + all.length + ' hafal') +
+      `<div class="seg">${[['lazim', 'Surah lazim'], ['sunat', 'Surah sunat'], ['harian', 'Harian']].map(r => `<button class="${r[0] === S.rak ? 'on' : ''}" data-act="rak" data-c="${r[0]}">${r[1]}</button>`).join('')}</div>` + body;
+  }
+
+  /* ---------- Puasa ---------- */
+  function vPuasa() {
+    const doc = puasaDoc(), now = new Date(), h = H.hij(now), pu = !!doc.d[today()];
+    const m = S.pm || new Date(now.getFullYear(), now.getMonth(), 1), y = m.getFullYear(), mo = m.getMonth(), n = new Date(y, mo + 1, 0).getDate();
+    let g = ['A', 'I', 'S', 'R', 'K', 'J', 'S'].map(w => `<span class="wd">${w}</span>`).join('');
+    for (let i = 0; i < m.getDay(); i++) g += '<span></span>';
+    for (let d = 1; d <= n; d++) {
+      const k = ymd(new Date(y, mo, d)), fut = k > today();
+      g += `<button class="${doc.d[k] ? 'on ' : ''}${k === today() ? 'now ' : ''}${fut ? 'fut' : ''}" ${fut ? 'disabled' : `data-act="pDay" data-d="${k}"`}>${d}</button>`;
+    }
+    const hy = (h || {}).y, pec = {};
+    Object.keys(doc.d).forEach(k => { if ((H.hij(pd(k)) || {}).y === hy) pec[doc.d[k]] = (pec[doc.d[k]] || 0) + 1; });
+    return head('Puasa', 'Tahun ' + (hy || '') + 'H · peribadi') +
+      `<div class="day"><span class="two"><span><span class="l">Hari ini</span><span class="h">${esc(H.fmtH(h))}</span></span><span style="text-align:right"><span class="l">Tahun ini</span><span class="h num">${puasaCount(doc)} hari</span></span></span>
+        <button class="glass" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button></div>
+      <div class="box"><div class="row" style="min-height:0"><button class="btn ghost" data-act="pm" data-n="-1" aria-label="Bulan sebelum">‹</button><span class="lbl grow" style="text-align:center">${H.MM[mo]} ${y}</span><button class="btn ghost" data-act="pm" data-n="1" aria-label="Bulan selepas">›</button></div>
+        <div class="dots">${g}</div><p class="sm">Tekan tarikh untuk tanda atau buang.</p></div>
+      <div class="box"><span class="lbl">Pecahan (kau sahaja nampak)</span>${Object.keys(pec).length ? Object.keys(pec).sort().map(j => `<div class="row"><span class="grow ttl">${esc(j)}</span><span class="sm num">${pec[j]}</span></div>`).join('') : '<p class="sm">Belum ada puasa ditanda tahun ni.</p>'}</div>`;
+  }
+
+  /* ---------- Hari Penting ---------- */
+  function vCal() {
+    const now = new Date();
+    let body;
+    if (S.hpView === 'senarai') {
+      const ls = H.akanDatang(now, 14);
+      body = `<div class="box"><span class="lbl">Akan datang</span>${ls.map(x => `<div class="row"><span class="grow"><span class="ttl">${esc(x.nama)}</span><br><span class="sm">${esc(x.nota)}</span></span>
+        <span class="hp"><b>${x.h.d} ${H.HM[x.h.m - 1]}</b>${x.date.getDate()} ${H.MM[x.date.getMonth()].slice(0, 3)} ${x.date.getFullYear()}</span></div>`).join('') || '<p class="sm">Tarikh Hijri tak dapat dikira dalam browser ni.</p>'}</div>`;
+    } else {
+      const m = S.hm || new Date(now.getFullYear(), now.getMonth(), 1), y = m.getFullYear(), mo = m.getMonth(), n = new Date(y, mo + 1, 0).getDate();
+      let g = ['A', 'I', 'S', 'R', 'K', 'J', 'S'].map(w => `<div class="wd">${w}</div>`).join('');
+      for (let i = 0; i < m.getDay(); i++) g += '<div></div>';
+      for (let d = 1; d <= n; d++) {
+        const dt = new Date(y, mo, d), hh = H.hij(dt), wd = dt.getDay(); let c = 'd';
+        if (H.haram(hh)) c += ' hr'; else if (H.ev(hh)) c += ' bs'; else if (wd === 1 || wd === 4) c += ' ps';
+        if (H.putih(hh)) c += ' pu';
+        if (ymd(dt) === today()) c += ' now';
+        g += `<div class="${c}"><b>${d}</b><small>${hh ? hh.d : ''}</small></div>`;
+      }
+      const f = H.hij(m), l = H.hij(new Date(y, mo, n));
+      body = `<div class="box"><div class="row" style="min-height:0"><button class="btn ghost" data-act="hm" data-n="-1" aria-label="Bulan sebelum">‹</button><span class="grow" style="text-align:center"><span class="ttl">${H.MM[mo]} ${y}</span><br><span class="sm">${f ? H.HM[f.m - 1] + (f.m !== l.m ? ' / ' + H.HM[l.m - 1] : '') + ' ' + l.y : ''}</span></span><button class="btn ghost" data-act="hm" data-n="1" aria-label="Bulan selepas">›</button></div>
+        <div class="cal">${g}</div><div class="legend"><span><i class="k-ps"></i>Sunat puasa Isnin / Khamis</span><span><i class="k-pu"></i>Hari putih</span><span><i class="k-bs"></i>Hari kebesaran</span><span><i class="k-hr"></i>Haram puasa</span></div></div>`;
+    }
+    return head('Hari Penting', 'Tarikh Hijri dan Masihi') +
+      `<div class="seg">${[['senarai', 'Senarai'], ['bulan', 'Bulan']].map(v => `<button class="${v[0] === S.hpView ? 'on' : ''}" data-act="hpv" data-c="${v[0]}">${v[1]}</button>`).join('')}</div>` + body +
+      '<p class="sm">Tarikh Hijri dikira, jadi boleh lari sehari. Tarikh rasmi ikut pengumuman Malaysia.</p>';
+  }
+
+  /* ---------- helaian ---------- */
+  function shEntry(o) {
+    const src = o.uid || S.uid, e = ((DB.get('prof/' + src) || {}).tl || []).find(x => x.k === o.k); if (!e) return '';
+    const it = e.id && lib(e.id), own = src === S.uid;
+    return `<div class="in">${head(entryTitle(e), slotName(e.slot) + (e.tm ? ' · ' + fmtTm(e.tm) : ''), it ? srcTag(it) : '')}
+      ${it && hasBacaan(it) ? `<div class="box">${bacaan(it)}</div>` : '<p class="sm">Tiada bacaan untuk amalan ni.</p>'}
+      ${own ? `<button class="btn warn wide" data-act="rmEntry" data-k="${esc(e.k)}">Buang dari garis masa aku</button>` : `<button class="btn wide" data-act="salin" data-u="${esc(src)}" data-k="${esc(e.k)}">+ Tambah ke dashboard aku</button>`}
+      <button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+  }
+  function shLihat(o) {
+    const it = lib(o.id); if (!it) return '';
+    return `<div class="in">${head(it.t, it.cat || '', srcTag(it))}${hasBacaan(it) || it.src === 'quran' ? `<div class="box">${bacaan(it)}</div>` : '<p class="sm">Amalan ni tiada bacaan khusus.</p>'}
+      <button class="btn wide" data-act="addLib" data-id="${esc(o.id)}">+ Dashboard aku</button><button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+  }
+  function shAdd(o) {
+    const it = o.id ? lib(o.id) : null;
+    return `<div class="in">${head(it ? it.t : 'Amalan sendiri', 'Masuk garis masa aku')}
+      ${it ? '' : field('a-t', 'Nama amalan', '<input id="a-t" autocomplete="off">')}
+      ${field('a-slot', 'Waktu', `<select id="a-slot">${opts(SLOT_AMALAN.map(s => [s, slotName(s)]), (it && it.slot) || 'pagi')}</select>`)}
+      ${field('a-tm', 'Jam (pilihan)', '<input id="a-tm" type="time">')}
+      <button class="btn wide" data-act="addSave" data-id="${esc(o.id || '')}">Tambah</button><button class="btn ghost wide" data-act="tutup">Batal</button></div>`;
+  }
+  function shBaca(o) {
+    const rows = ((me().tl) || []).filter(e => e.slot === o.slot && e.id && hasBacaan(lib(e.id)));
+    if (!rows.length) return '';
+    const i = Math.min(o.i, rows.length - 1), e = rows[i], it = lib(e.id), tk = tickDoc().k;
+    return `<div class="in full">${head(slotName(o.slot), 'Bacaan ' + (i + 1) + ' daripada ' + rows.length, '<button class="btn ghost" data-act="tutup">Tutup</button>')}
+      <div class="bar"><i style="width:${Math.round((i + 1) / rows.length * 100)}%"></i></div>
+      <div class="box"><div class="row" style="min-height:0"><span class="grow ttl">${esc(it.t)}</span>${srcTag(it)}</div>${bacaan(it)}</div>
+      <div class="btns" style="justify-content:space-between"><button class="btn ghost" data-act="bacaPrev" ${i ? '' : 'disabled style="opacity:.4"'}>‹ Sebelum</button><button class="btn" data-act="bacaNext" data-k="${esc(e.k)}">${i === rows.length - 1 ? 'Dah baca · selesai' : 'Dah baca · seterusnya ›'}</button></div>
+      <div class="box"><span class="lbl">Urutan ${slotName(o.slot).toLowerCase()} aku</span>${rows.map((r, j) => `<div class="row"><span class="grow ttl" ${j === i ? 'style="color:var(--pine)"' : ''}>${esc(entryTitle(r))}</span>
+        <button class="btn ghost" data-act="naik" data-k="${esc(r.k)}" ${j ? '' : 'disabled style="opacity:.3"'} aria-label="Naik">↑</button><span class="ck ${tk[r.k] ? 'on' : ''}">${tk[r.k] ? '✓' : ''}</span></div>`).join('')}</div></div>`;
+  }
+  function shPDay(o) {
+    const cur = puasaDoc().d[o.d], auto = puasaJenis(o.d), d = pd(o.d);
+    const types = Array.from(new Set([auto, 'Ganti', 'Enam Syawal', 'Nazar', 'Lain-lain']));
+    return `<div class="in">${head(d.getDate() + ' ' + H.MM[d.getMonth()], H.fmtH(H.hij(d)))}<div class="box"><span class="lbl">Puasa apa?</span>
+      ${types.map(t => `<button class="row" data-act="pSet" data-d="${o.d}" data-j="${esc(t)}"><span class="grow ttl">${esc(t)}</span><span class="ck ${cur === t ? 'on' : ''}">${cur === t ? '✓' : ''}</span></button>`).join('')}</div>
+      ${cur ? `<button class="btn warn wide" data-act="pSet" data-d="${o.d}" data-j="">Buang tanda puasa</button>` : ''}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+  }
+  function shSurah(o) {
+    const x = rakItem(o.k), d = Q.surah[o.k], hd = DB.get('priv/' + S.uid + '/haf') || { s: {} }, st = hd.s[o.k] || '', pos = hd.pos && hd.pos.k === o.k ? hd.pos.no : 0;
+    const top = head(x.t, x.s, '<button class="btn ghost" data-act="hafTutup">Tutup</button>');
+    if (!d) return `<div class="in full">${top}<p class="empty">Memuatkan…</p></div>`;
+    const bis = d.n && d.n !== 1 && Q.ayat && Q.ayat['1:1'] ? `<div class="arab" style="text-align:center">${esc(Q.ayat['1:1'].ar)}</div>` : '';
+    return `<div class="in full">${top}
+      <div class="seg">${[['', 'Belum mula'], ['sedang', 'Sedang hafal'], ['hafal', 'Hafal']].map(v => `<button class="${v[0] === st ? 'on' : ''}" data-act="hafSet" data-k="${o.k}" data-v="${v[0]}">${v[1]}</button>`).join('')}</div>
+      <div class="btns"><button class="btn ${S.sorok ? '' : 'ghost'}" data-act="sorok">${S.sorok ? 'Ayat disorok' : 'Sorok ayat'}</button><button class="btn ${S.terj ? '' : 'ghost'}" data-act="terj">Terjemahan</button><button class="btn ghost" data-act="ulang">Ulang ${S.ulang || 1}x</button></div>
+      ${bis}${d.a.map(v => { const hid = S.sorok && !(S.rev || {})[v.no]; return `<div class="box ay" id="ay-${v.no}">
+        <div class="row" style="min-height:0"><button class="add ${S.main === v.s + ':' + v.no ? 'on' : ''}" data-act="main" data-s="${v.s}" data-n="${v.no}" aria-label="Dengar ayat ${v.no}">${S.main === v.s + ':' + v.no ? '■' : '▶'}</button><span class="grow sm">Ayat ${v.no}${pos === v.no ? ' · penanda' : ''}</span><button class="btn ghost" data-act="tanda" data-k="${o.k}" data-n="${v.no}">${pos === v.no ? 'Ditanda' : 'Tanda sini'}</button></div>
+        ${hid ? `<button class="hid" data-act="dedah" data-n="${v.no}">Cuba baca dulu, tekan untuk semak</button>` : `<div class="arab">${esc(v.ar)} <span class="aya">${v.no}</span></div>`}
+        ${hid ? '' : `<div class="rumi">${esc(v.ru)}</div>`}${S.terj && !hid ? `<div class="tx bm"><b>BM</b>${esc(v.bm)}</div><div class="tx en"><b>EN</b>${esc(v.en)}</div>` : ''}</div>`; }).join('')}
+      <p class="sm">Teks: Mushaf Uthmani (Kompleks Raja Fahd). BM: Abdullah Basmeih. EN: Saheeh International. Audio: Mishary Alafasy, perlukan internet.</p></div>`;
+  }
+  const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+  const SH = { entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, profil: shProfil, form: doaForm, surah: shSurah };
+  /* audio ayat demi ayat (everyayah.com, Alafasy) */
+  const AU = new Audio(); let auLeft = 0;
+  const p3 = n => String(n).padStart(3, '0');
+  function stopAudio() { AU.pause(); S.main = ''; auLeft = 0; }
+  AU.addEventListener('ended', () => { if (--auLeft > 0) { AU.currentTime = 0; AU.play().catch(() => {}); } else { S.main = ''; render(); } });
+  AU.addEventListener('error', () => { if (S.main) { S.main = ''; toast('Audio tak dapat dimainkan. Semak internet.'); render(); } });
+  function openSheet(name, o) { S.sheet = { name, o: o || {} }; S.sheetDirty = true; render(); }
+  function closeSheet() { if (S.main) stopAudio(); S.sheet = null; S.photo = ''; render(); }
+
+  /* ---------- render ---------- */
+  const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal };
+  function render() {
+    const app = $('#app'), tb = $('#tabbar'), sh = $('#sheet');
+    document.documentElement.setAttribute('data-d', String(DB.ls.get('design', 1)));
+    S.uid = DB.auth.uid();
+    if (!S.uid || !DB.get('prof/' + S.uid)) { tb.hidden = true; sh.hidden = true; app.innerHTML = vGate(); return; }
+    tb.hidden = false;
+    tb.innerHTML = TABS.map(t => `<button class="${t[0] === S.tab ? 'on' : ''}" data-act="tab" data-t="${t[0]}" aria-label="${t[1]}"><svg class="ic"><use href="#i-${t[0]}"/></svg><b>${t[1]}</b></button>`).join('');
+    app.innerHTML = VIEWS[S.tab]();
+    if (S.sheet) {
+      // borang: jangan lukis semula masa pengguna menaip
+      const borang = S.sheet.name === 'form' || S.sheet.name === 'add' || S.sheet.name === 'profil';
+      if (!borang || S.sheetDirty) { const h = SH[S.sheet.name](S.sheet.o); if (!h) { S.sheet = null; sh.hidden = true; return; } sh.innerHTML = h; }
+      S.sheetDirty = false; sh.hidden = false;
+    } else { sh.hidden = true; sh.innerHTML = ''; }
+    hydrate();
+  }
+  function hydrate() {
+    document.querySelectorAll('img[data-img]:not([src])').forEach(im => { DB.imgGet(im.dataset.img).then(d => { if (d) im.src = d; }).catch(() => {}); });
+  }
+
+  /* ---------- tindakan ---------- */
+  const A = {
+    tab(el) { S.tab = el.dataset.t; S.fam = ''; S.open = ''; window.scrollTo(0, 0); render(); },
+    design() { DB.ls.set('design', (DB.ls.get('design', 1) % 3) + 1); render(); },
+    tutup() { closeSheet(); },
+    /* pintu masuk */
+    async gKod() {
+      const k = val('g-kod').toUpperCase(); if (k.length < 4) return toast('Kod sekurang-kurangnya 4 aksara');
+      try { await DB.auth.kod(k); } catch (e) { return toast(e.message); }
+      S.gate = DB.list('prof/').length ? 'pilih' : 'daftar'; render();
+    },
+    gPilih(el) { S.gateUid = el.dataset.u; S.gate = 'pin'; render(); },
+    gBaru() { S.gate = 'daftar'; S.photo = ''; render(); },
+    gBalik() { S.gate = 'pilih'; render(); },
+    async gPin() {
+      try { await DB.auth.masuk(S.gateUid, val('g-pin')); } catch (e) { return toast(e.message); }
+      S.uid = DB.auth.uid(); S.tab = 'home'; render();
+    },
+    async gDaftar() {
+      const name = val('pf-name'), pin = val('pf-pin');
+      if (!name) return toast('Isi nama panggilan');
+      if (!/^\d{4}$/.test(pin)) return toast('PIN mesti 4 angka');
+      let r;
+      try { r = await DB.auth.daftar(uidNew(), pin, { name, jawi: val('pf-jawi') || jawi(name), rel: val('pf-rel'), bio: val('pf-bio'), photo: S.photo || '' }); } catch (e) { return toast(e.message); }
+      S.uid = DB.auth.uid(); S.photo = ''; S.jawiManual = false; S.tab = 'home'; render();
+      if (r.admin && !DB.list('lib/').length) (window.JI_SEED || []).forEach(x => { const o = Object.assign({}, x); delete o.id; DB.put('lib/' + x.id, o); });   // set permulaan, sekali sahaja oleh pentadbir
+      toast(r.admin ? 'Selamat datang. Kau pentadbir app ni.' : 'Selamat datang');
+    },
+    profil() { S.photo = ''; openSheet('profil'); },
+    pfSave() {
+      const name = val('pf-name'); if (!name) return toast('Isi nama panggilan');
+      const up = { name, jawi: val('pf-jawi') || jawi(name), rel: val('pf-rel'), bio: val('pf-bio') };
+      if (S.photo) up.photo = S.photo;
+      DB.merge('prof/' + S.uid, up); closeSheet(); toast('Profil disimpan');
+    },
+    keluar() { DB.auth.keluar(); S.uid = ''; S.sheet = null; S.gate = 'pilih'; render(); },
+    pickPhoto() { $('#pf-file').click(); },
+    pickImg() { $('#f-file').click(); },
+    /* garis masa */
+    tick(el) { const d = tickDoc(), k = el.dataset.k; if (d.k[k]) delete d.k[k]; else d.k[k] = 1; DB.put('priv/' + S.uid + '/tick-' + today(), d); },
+    puasaHari() { const on = !!puasaDoc().d[today()]; setPuasa(today(), on ? '' : puasaJenis(today())); toast(on ? 'Tanda puasa dibuang' : 'Ditanda berpuasa hari ini'); },
+    entry(el) { openSheet('entry', { k: el.dataset.k }); },
+    rmEntry(el) { setTl(tl => tl.filter(e => e.k !== el.dataset.k)); closeSheet(); toast('Dibuang dari garis masa'); },
+    addCustom() { openSheet('add', {}); },
+    addLib(el) {
+      if ((me().tl || []).some(e => e.id === el.dataset.id)) return toast('Dah ada dalam garis masa kau');
+      openSheet('add', { id: el.dataset.id });
+    },
+    addSave(el) {
+      const id = el.dataset.id, t = id ? '' : val('a-t');
+      if (!id && !t) return toast('Isi nama amalan');
+      const e = { k: (id ? 'l-' : 'c-') + uidNew(), slot: val('a-slot'), tm: val('a-tm') };
+      if (id) e.id = id; else e.t = t;
+      setTl(tl => tl.concat([e])); closeSheet(); toast('Masuk garis masa ' + slotName(e.slot).toLowerCase());
+    },
+    lihat(el) { openSheet('lihat', { id: el.dataset.id }); },
+    baca(el) { openSheet('baca', { slot: el.dataset.s, i: 0 }); },
+    bacaPrev() { S.sheet.o.i = Math.max(0, S.sheet.o.i - 1); render(); },
+    bacaNext(el) {
+      const d = tickDoc(); d.k[el.dataset.k] = 1; DB.put('priv/' + S.uid + '/tick-' + today(), d);
+      const n = (me().tl || []).filter(e => e.slot === S.sheet.o.slot && e.id && hasBacaan(lib(e.id))).length;
+      if (S.sheet.o.i >= n - 1) { closeSheet(); toast('Selesai. Semoga diterima.'); } else { S.sheet.o.i++; render(); $('#sheet .in').scrollTop = 0; }
+    },
+    naik(el) {
+      const slot = S.sheet.o.slot;
+      setTl(tl => {
+        const idx = tl.map((e, i) => (e.slot === slot && e.id && hasBacaan(lib(e.id)) ? i : -1)).filter(i => i >= 0), pos = idx.findIndex(i => tl[i].k === el.dataset.k);
+        if (pos > 0) { const a = idx[pos - 1], b = idx[pos], t = tl[a]; tl[a] = tl[b]; tl[b] = t; }
+        return tl;
+      });
+    },
+    /* doa */
+    cat(el) { S.doaCat = el.dataset.c; S.open = ''; render(); },
+    nsub(el) { S.niatSub = el.dataset.c; render(); },
+    open(el) { S.open = S.open === el.dataset.id ? '' : el.dataset.id; render(); },
+    form(el) {
+      const id = el.dataset.id || '', cad = el.dataset.cad || '';
+      openSheet('form', { id, cad, item: id ? lib(id) : cad ? DB.get('cad/' + cad) : null });
+    },
+    async formSave(el) {
+      const t = val('f-t'); if (!t) return toast('Isi tajuk');
+      if (/^data:/.test(S.formImg || '')) {           // gambar baru: simpan berasingan, dokumen pegang id sahaja
+        const iid = uidNew();
+        try { await DB.imgPut(iid, S.formImg); } catch (e) { return toast('Gambar tak dapat disimpan: ' + e.message); }
+        S.formImg = 'i:' + iid;
+      }
+      const adm = isAdmin(), old = (S.sheet.o.item) || {};
+      const it = Object.assign({}, old, { t, cat: val('f-cat'), sub: val('f-sub'), slot: val('f-slot'), src: val('f-src'), ref: val('f-ref'), rumi: val('f-rumi'), bm: val('f-bm'), en: val('f-en'), img: S.formImg || '' });
+      delete it._p; delete it._id;
+      if (it.cat !== 'Niat') delete it.sub;
+      if (adm) {
+        DB.put('lib/' + (el.dataset.id || uidNew()), it);
+        if (el.dataset.cad) DB.del('cad/' + el.dataset.cad);
+        toast('Disimpan');
+      } else { DB.put('cad/' + uidNew(), Object.assign(it, { by: S.uid, at: Date.now() })); toast('Cadangan dihantar untuk kelulusan'); }
+      closeSheet();
+    },
+    lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, c); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
+    tolak(el) { if (isAdmin() && confirm('Tolak cadangan ni? Ia akan dibuang.')) { DB.del('cad/' + el.dataset.id); toast('Ditolak'); } },
+    padam(el) { if (isAdmin() && confirm('Padam doa ni untuk semua orang?')) { DB.del('lib/' + el.dataset.id); S.open = ''; toast('Dipadam'); } },
+    /* keluarga */
+    fam(el) { S.fam = el.dataset.u; window.scrollTo(0, 0); render(); },
+    famBack() { S.fam = ''; render(); },
+    async pinReset(el) {
+      const pin = prompt('PIN baru 4 angka untuk ahli ni:'); if (pin == null) return;
+      if (!/^\d{4}$/.test(pin)) return toast('PIN mesti 4 angka');
+      try { await DB.auth.pinReset(el.dataset.u, pin); toast('PIN ditukar'); } catch (e) { toast(e.message); }
+    },
+    famEntry(el) { openSheet('entry', { uid: S.fam, k: el.dataset.k }); },
+    salin(el) {
+      const e = ((DB.get('prof/' + el.dataset.u) || {}).tl || []).find(x => x.k === el.dataset.k); if (!e) return;
+      if (e.id && (me().tl || []).some(x => x.id === e.id)) return toast('Dah ada dalam garis masa kau');
+      const n = { k: (e.id ? 'l-' : 'c-') + uidNew(), slot: e.slot, tm: e.tm || '' };
+      if (e.id) n.id = e.id; else n.t = e.t;
+      setTl(tl => tl.concat([n])); closeSheet(); toast('Masuk garis masa kau');
+    },
+    /* zikir */
+    zset(el) { S.zset = el.dataset.c; S.zi = 0; render(); },
+    zi(el) { S.zi = +el.dataset.i; render(); },
+    kira(el) {
+      const k = 'tasbih-' + today(), c = DB.ls.get(k, {}), it = lib(el.dataset.id), tgt = (it && it.n) || 33;
+      c[el.dataset.id] = (c[el.dataset.id] || 0) + 1; DB.ls.set(k, c);
+      if (c[el.dataset.id] === tgt) {
+        if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+        const n = libAll().filter(i => i.zikir === S.zset).length;
+        if (S.zi < n - 1) { S.zi++; toast('Cukup ' + tgt + '. Seterusnya.'); } else toast('Cukup ' + tgt + '. Set selesai.');
+      } else if (navigator.vibrate) navigator.vibrate(8);
+      render();
+    },
+    reset(el) { const k = 'tasbih-' + today(), c = DB.ls.get(k, {}); delete c[el.dataset.id]; DB.ls.set(k, c); render(); },
+    keZikir(el) { S.tab = 'zikir'; S.zset = el.dataset.c; S.zi = 0; render(); },
+    /* hafalan */
+    rak(el) { S.rak = el.dataset.c; render(); },
+    hafOpen(el) {
+      const k = el.dataset.k; S.rev = {}; S.sorok = false; S.tab = 'haf'; openSheet('surah', { k });
+      loadSurah(k).then(() => {
+        render();
+        const pos = (DB.get('priv/' + S.uid + '/haf') || {}).pos, e = pos && pos.k === k && document.getElementById('ay-' + pos.no);
+        if (e) e.scrollIntoView({ block: 'start' });
+      }).catch(() => { closeSheet(); toast('Surah tak dapat dimuatkan'); });
+    },
+    hafTutup() { stopAudio(); closeSheet(); },
+    hafSet(el) { const d = DB.get('priv/' + S.uid + '/haf') || { s: {} }; if (el.dataset.v) d.s[el.dataset.k] = el.dataset.v; else delete d.s[el.dataset.k]; DB.put('priv/' + S.uid + '/haf', d); },
+    tanda(el) { const d = DB.get('priv/' + S.uid + '/haf') || { s: {} }; d.pos = { k: el.dataset.k, no: +el.dataset.n }; if (!d.s[el.dataset.k]) d.s[el.dataset.k] = 'sedang'; DB.put('priv/' + S.uid + '/haf', d); toast('Penanda di ayat ' + el.dataset.n); },
+    sorok() { S.sorok = !S.sorok; S.rev = {}; render(); },
+    terj() { S.terj = !S.terj; render(); },
+    ulang() { S.ulang = { 1: 3, 3: 5, 5: 10, 10: 1 }[S.ulang || 1]; render(); },
+    dedah(el) { (S.rev = S.rev || {})[el.dataset.n] = 1; render(); },
+    main(el) {
+      const id = el.dataset.s + ':' + el.dataset.n;
+      if (S.main === id) { stopAudio(); return render(); }
+      S.main = id; auLeft = S.ulang || 1;
+      AU.src = 'https://everyayah.com/data/Alafasy_128kbps/' + p3(el.dataset.s) + p3(el.dataset.n) + '.mp3';
+      AU.play().catch(() => { S.main = ''; toast('Audio tak dapat dimainkan'); render(); });
+      render();
+    },
+    /* puasa, hari penting */
+    pm(el) { const m = S.pm || new Date(); S.pm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); },
+    pDay(el) { openSheet('pday', { d: el.dataset.d }); },
+    pSet(el) { setPuasa(el.dataset.d, el.dataset.j); closeSheet(); },
+    hpv(el) { S.hpView = el.dataset.c; render(); },
+    hm(el) { const m = S.hm || new Date(); S.hm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); }
+  };
+
+  document.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-act]');
+    if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }
+    if (el.disabled) return;
+    const f = A[el.dataset.act]; if (f) Promise.resolve(f(el)).catch(e => { console.error(e); toast('Ada masalah, cuba lagi'); });
+  });
+  document.addEventListener('change', async ev => {
+    const t = ev.target, f = t.files && t.files[0]; if (!f) return;
+    try {
+      if (t.id === 'pf-file') { S.photo = await resize(f, 220, 0.72); if (S.photo.length > 38000) S.photo = await resize(f, 150, 0.6); $('#pf-prev').innerHTML = `<img src="${S.photo}" alt="">`; }
+      if (t.id === 'f-file') { S.formImg = await resize(f, 900, 0.7); if (S.formImg.length > 380000) S.formImg = await resize(f, 700, 0.55); $('#f-prev').innerHTML = `<img class="arimg" src="${S.formImg}" alt="">`; }
+    } catch (e) { toast('Gambar tak dapat dibaca'); }
+  });
+  document.addEventListener('input', ev => {            // jana nama Jawi masa menaip nama, selagi Jawi belum disentuh
+    if (ev.target.id === 'pf-jawi') S.jawiManual = true;
+    if (ev.target.id === 'pf-name' && !S.jawiManual) { const j = $('#pf-jawi'); if (j) j.value = jawi(ev.target.value); }
+  });
+  window.addEventListener('ji-nota', e => toast(e.detail));
+  window.addEventListener('ji-penuh', () => toast('Simpanan phone penuh. Buang gambar yang besar.'));
+
+  /* ---------- mula ---------- */
+  fetch('data/ayat.json').then(r => r.json()).then(j => { Q.ayat = j; render(); }).catch(() => {});
+  if (DB.auth.hasKod()) S.gate = 'pilih';
+  DB.on(render);
+  render();
+  if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
