@@ -17,6 +17,8 @@
   const CATS = ['Harian', 'Perlindungan', 'Ampun', 'Diri', 'Anak', 'Pasangan', 'Keluarga', 'Niat', 'Amalan'];   // borang: semua
   const DOA_CATS = CATS.filter(c => c !== 'Amalan');   // menu tab Doa: amalan duduk dalam tab Amalan
   const NIAT_SUB = ['Solat sunat', 'Puasa', 'Lain-lain'];
+  // kumpulan "Senarai amalan" (medan kump dalam seed.js); item tanpa kumpulan masuk Lain-lain
+  const KUMP = ['Solat', 'Surah Dan Ayat', 'Zikir Harian', 'Rezeki Dan Hajat', 'Rumah, Anak Dan Kesihatan', 'Ramadhan Dan Puasa', 'Lain-lain'];
   const SRC = { quran: ['Al-Quran', 'q'], hadis: ['Hadis', 'h'], kongsi: ['Amalan dikongsi', 'a'], umum: ['', ''] };
   const ZSETS = ['Lepas solat', 'Pagi', 'Petang', 'Sebelum tidur', 'Bebas'];
   const TABS = [['home', 'Home'], ['fam', 'Keluarga'], ['amal', 'Amalan'], ['doa', 'Doa'], ['zikir', 'Zikir'], ['haf', 'Hafalan'], ['puasa', 'Puasa'], ['cal', 'Hari Penting']];
@@ -26,7 +28,7 @@
     sunat: [{ k: 's67', t: 'Al-Mulk', s: 'Sebelum tidur' }, { k: 's18', t: 'Al-Kahfi', s: 'Hari Jumaat' }, { k: 's32', t: 'As-Sajdah', s: 'Sebelum tidur' }, { k: 's56', t: 'Al-Waqi\'ah', s: 'Surah 56' }, { k: 's36', t: 'Yasin', s: 'Surah 36' }, { k: 'a2-255', t: 'Ayat Kursi', s: 'Al-Baqarah 255' }, { k: 'a2-285', t: 'Dua ayat akhir Al-Baqarah', s: 'Al-Baqarah 285 hingga 286' }]
   };
 
-  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, rak: 'lazim', pm: null, hpView: 'senarai', hm: null, fam: '', sheet: null };
+  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, hpView: 'senarai', hm: null, fam: '', sheet: null };
 
   /* ---------- pembantu data ---------- */
   const me = () => DB.get('prof/' + S.uid) || {};
@@ -35,9 +37,11 @@
      Dokumen lib/<id> dalam Sheet = doa tambahan Mira, atau suntingan yang menindih item terbina; { hapus: 1 } = item terbina dipadam. */
   const SEED = {}; (window.JI_SEED || []).forEach(x => { const o = Object.assign({}, x); delete o.id; delete o.v; SEED[x.id] = o; });
   const lib = id => { const d = DB.get('lib/' + id); if (d && d.hapus) return null; return SEED[id] ? Object.assign({}, SEED[id], d || {}) : d; };
+  /* susunan senarai (Mira, 3 Dis): Al-Quran, hadis, set asal, kemudian amalan dikongsi; dalam setiap satu ikut ord lalu tajuk */
+  const susun = it => ({ quran: 0, hadis: 1, umum: 2, kongsi: 3 })[it.src] ?? 2;
   const libAll = () => [...new Set(Object.keys(SEED).concat(DB.list('lib/').map(i => i._id)))]
     .map(id => { const it = lib(id); return it && Object.assign(it, { _id: id }); }).filter(Boolean)
-    .sort((a, b) => (a.ord || 99) - (b.ord || 99) || String(a.t).localeCompare(String(b.t)));
+    .sort((a, b) => susun(a) - susun(b) || (a.ord || 99) - (b.ord || 99) || String(a.t).localeCompare(String(b.t)));
   window.JI_libAll = libAll;   // untuk ujian automatik
   const hasBacaan = it => !!(it && (it.ar || it.img || it.rumi || it.bm || it.en || it.nota || it.surah || (it.q && it.q.length)));
   /* data mushaf: ayat terpilih (data/ayat.json) dan surah penuh (data/quran/<n>.json) */
@@ -294,7 +298,13 @@
         '<div class="tr"><span class="tm"></span><span class="ln"></span><span class="sm">Belum ada cadangan</span><span></span></div>';
     });
     const amal = all.filter(i => i.cat === 'Amalan');
-    const senarai = amal.length ? `<div class="box"><span class="lbl">Senarai amalan</span>${amal.map(i => `<button class="row" data-act="lihat" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`).join('')}</div>` : '';
+    const kumpOf = x => KUMP.includes(x.kump) ? x.kump : 'Lain-lain';
+    const senarai = amal.length ? `<div class="box"><span class="lbl">Senarai amalan</span>${KUMP.map(k => {
+      const isi = amal.filter(x => kumpOf(x) === k); if (!isi.length) return '';
+      const on = S.kump === k;
+      return `<button class="row kp ${on ? 'on' : ''}" data-act="kump" data-c="${esc(k)}" aria-expanded="${on}"><span class="grow ttl">${esc(k)}</span><span class="sm num">${isi.length}</span><span class="kv">${on ? '▾' : '›'}</span></button>` +
+        (on ? isi.map(i => `<button class="row anak" data-act="lihat" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`).join('') : '');
+    }).join('')}</div>` : '';
     return head('Amalan', 'Amalan dan cadangan ikut waktu') + senarai + `<span class="lbl" style="padding:0 4px">Cadangan ikut waktu</span><div class="box"><div class="tl">${tl}</div></div>`;
   }
 
@@ -312,6 +322,8 @@
     const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
         <p class="sm" style="overflow-wrap:anywhere">Doa yang kau tambah sebelum sync keluarga hidup: ${lama.slice(0, 5).map(i => esc(i.t)).join(', ')}${lama.length > 5 ? ', …' : ''}</p>
         <div class="btns"><button class="btn" data-act="lamaMasuk">Bawa masuk ${lama.length} doa</button><button class="btn ghost" data-act="lamaTutup">Abaikan</button></div></div>` : '';
+    if (S.doaCat === 'Semua') list = list.slice().sort((a, b) => DOA_CATS.indexOf(a.cat) - DOA_CATS.indexOf(b.cat));   // sort stabil: susunan dalam kategori kekal
+    const tajukKump = (i, n) => S.doaCat === 'Semua' && (!n || list[n - 1].cat !== i.cat) ? `<span class="lbl kc">${esc(i.cat || 'Lain-lain')}</span>` : '';
     const buka = !!S.open && list.some(i => i._id === S.open);
     const kanan = buka ? '<button class="btn ghost" data-act="tutupDoa">‹ Kembali</button>'
       : `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`;
@@ -319,10 +331,10 @@
       (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '') +
       `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
       (S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
-      (list.length ? `<div class="box">${list.map(i => S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+      (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
           <button class="row" style="min-height:0" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>${bacaan(i)}
           <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div></div>`
-        : `<button class="row" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`).join('')}</div>`
+        : `<button class="row" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`)).join('')}</div>`
         : '<p class="empty">Belum ada dalam kategori ni.</p>');
   }
   function doaForm(o) {
@@ -627,6 +639,7 @@
     },
     /* doa */
     cat(el) { S.doaCat = el.dataset.c; S.open = ''; render(); },
+    kump(el) { S.kump = S.kump === el.dataset.c ? '' : el.dataset.c; render(); },
     nsub(el) { S.niatSub = el.dataset.c; S.open = ''; render(); },
     lang() { const l = DB.ls.get('lang', 'bm') === 'bm' ? 'en' : 'bm'; DB.ls.set('lang', l); document.documentElement.setAttribute('data-lang', l); },
     tutupDoa() { S.open = ''; render(); window.scrollTo(0, 0); },
