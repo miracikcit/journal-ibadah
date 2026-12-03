@@ -626,13 +626,17 @@
     },
     async formSave(el) {
       const t = val('f-t'); if (!t) return toast('Isi tajuk');
-      if (/^data:/.test(S.formImg || '')) {           // gambar baru: simpan berasingan, dokumen pegang id sahaja
+      // baca borang SEBELUM muat naik gambar (borang mungkin ditutup / ditukar semasa menunggu)
+      const sheet = S.sheet, old = (sheet && sheet.o.item) || {};
+      const f = { t, cat: val('f-cat'), sub: val('f-sub'), slot: val('f-slot'), src: val('f-src'), ref: val('f-ref'), rumi: val('f-rumi'), bm: val('f-bm'), en: val('f-en'), nota: val('f-nota') };
+      let img = S.formImg || '';
+      if (/^data:/.test(img)) {           // gambar baru: simpan berasingan, dokumen pegang id sahaja
         const iid = uidNew();
-        try { await DB.imgPut(iid, S.formImg); } catch (e) { return toast('Gambar tak dapat disimpan: ' + e.message); }
-        S.formImg = 'i:' + iid;
+        try { await DB.imgPut(iid, img); } catch (e) { return toast('Gambar tak dapat disimpan: ' + e.message); }
+        img = 'i:' + iid;
       }
-      const adm = isAdmin(), old = (S.sheet.o.item) || {};
-      const it = Object.assign({}, old, { t, cat: val('f-cat'), sub: val('f-sub'), slot: val('f-slot'), src: val('f-src'), ref: val('f-ref'), rumi: val('f-rumi'), bm: val('f-bm'), en: val('f-en'), nota: val('f-nota'), img: S.formImg || '' });
+      const adm = isAdmin();
+      const it = Object.assign({}, old, f, { img });
       delete it._p; delete it._id;
       if (it.cat !== 'Niat') delete it.sub;
       if (adm) {
@@ -640,7 +644,7 @@
         if (el.dataset.cad) DB.del('cad/' + el.dataset.cad);
         toast('Disimpan');
       } else { DB.put('cad/' + uidNew(), Object.assign(it, { by: S.uid, at: Date.now() })); toast('Cadangan dihantar untuk kelulusan'); }
-      closeSheet();
+      if (S.sheet === sheet) closeSheet();
     },
     lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, c); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
     tolak(el) { if (isAdmin() && confirm('Tolak cadangan ni? Ia akan dibuang.')) { DB.del('cad/' + el.dataset.id); toast('Ditolak'); } },
@@ -709,11 +713,20 @@
     hm(el) { const m = S.hm || new Date(); S.hm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); }
   };
 
+  const SEKALI = new Set(['gKod', 'gPin', 'gDaftar', 'pinReset', 'formSave']);
   document.addEventListener('click', ev => {
     const el = ev.target.closest('[data-act]');
     if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }
     if (el.disabled) return;
-    const f = A[el.dataset.act]; if (f) Promise.resolve(f(el)).catch(e => { console.error(e); toast('Ada masalah, cuba lagi'); });
+    const f = A[el.dataset.act]; if (!f) return;
+    if (SEKALI.has(el.dataset.act)) {          // butang yang hantar ke Sheet: satu tekan sahaja sehingga siap (elak profil berganda)
+      if (S.sibuk) return;
+      S.sibuk = true; el.disabled = true; const asal = el.textContent; el.textContent = 'Sebentar…';
+      Promise.resolve(f(el)).catch(e => { console.error(e); toast('Ada masalah, cuba lagi'); })
+        .finally(() => { S.sibuk = false; if (el.isConnected) { el.disabled = false; el.textContent = asal; } });
+      return;
+    }
+    Promise.resolve(f(el)).catch(e => { console.error(e); toast('Ada masalah, cuba lagi'); });
   });
   document.addEventListener('change', async ev => {
     const t = ev.target, f = t.files && t.files[0]; if (!f) return;
@@ -747,7 +760,7 @@
   (function sambungKod() {   // kod yang ditaip sebelum muat semula (buka kunci alamat sync)
     let k = ''; try { k = sessionStorage.getItem('ji-kod') || ''; sessionStorage.removeItem('ji-kod'); } catch (e) {}
     const i = $('#g-kod'); if (!k || !DB.remote || DB.auth.hasKod() || !i) return;
-    i.value = k; A.gKod().catch(() => {});
+    i.value = k; S.sibuk = true; A.gKod().catch(() => {}).finally(() => { S.sibuk = false; });
   })();
   if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

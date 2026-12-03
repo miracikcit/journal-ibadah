@@ -21,7 +21,7 @@
     if (!navigator.onLine) throw Object.assign(new Error('Tiada internet'), { offline: true });
     let j;
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow',
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', signal: AbortSignal.timeout(30000),
         body: JSON.stringify(Object.assign({ action, kod: cred.kod, uid: cred.uid, pin: cred.pin }, body || {})) });
       j = await r.json();
     } catch (e) { throw Object.assign(new Error('Tak dapat sambung'), { offline: true }); }
