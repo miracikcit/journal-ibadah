@@ -30,8 +30,14 @@
   /* ---------- pembantu data ---------- */
   const me = () => DB.get('prof/' + S.uid) || {};
   const isAdmin = () => !!me().admin;
-  const lib = id => DB.get('lib/' + id);
-  const libAll = () => DB.list('lib/').sort((a, b) => (a.ord || 99) - (b.ord || 99) || String(a.t).localeCompare(String(b.t)));
+  /* doa / zikir / niat: set terbina dalam app (seed.js) SENTIASA dipaparkan kepada semua orang, terus dari kod.
+     Dokumen lib/<id> dalam Sheet = doa tambahan Mira, atau suntingan yang menindih item terbina; { hapus: 1 } = item terbina dipadam. */
+  const SEED = {}; (window.JI_SEED || []).forEach(x => { const o = Object.assign({}, x); delete o.id; delete o.v; SEED[x.id] = o; });
+  const lib = id => { const d = DB.get('lib/' + id); if (d && d.hapus) return null; return SEED[id] ? Object.assign({}, SEED[id], d || {}) : d; };
+  const libAll = () => [...new Set(Object.keys(SEED).concat(DB.list('lib/').map(i => i._id)))]
+    .map(id => { const it = lib(id); return it && Object.assign(it, { _id: id }); }).filter(Boolean)
+    .sort((a, b) => (a.ord || 99) - (b.ord || 99) || String(a.t).localeCompare(String(b.t)));
+  window.JI_libAll = libAll;   // untuk ujian automatik
   const hasBacaan = it => !!(it && (it.ar || it.img || it.rumi || it.bm || it.en || it.nota || it.surah || (it.q && it.q.length)));
   /* data mushaf: ayat terpilih (data/ayat.json) dan surah penuh (data/quran/<n>.json) */
   const Q = { ayat: null, surah: {} };
@@ -497,25 +503,6 @@
   function openSheet(name, o) { S.sheet = { name, o: o || {} }; S.sheetDirty = true; render(); }
   function closeSheet() { if (S.main) stopAudio(); S.sheet = null; S.photo = ''; render(); }
 
-  /* set permulaan (pentadbir sahaja): semua masa pentadbir pertama mendaftar; bila app dikemaskini, item baru (v > versi tersimpan) ditambah,
-     item sedia ada hanya diisi medan yang tiada (suntingan Mira tak ditimpa, item yang Mira padam tak kembali) */
-  function seedUp() {
-    if (S.seedOk || !isAdmin()) return;
-    const SV = window.JI_SEEDV || 1;
-    S.seedOk = true;
-    const sd = DB.get('priv/' + S.uid + '/seed'), sv = sd ? sd.v || 1 : (DB.list('lib/').length ? 1 : 0);   // 0 = pentadbir baru: masukkan semua
-    if (sv >= SV) return;
-    (window.JI_SEED || []).forEach(x => {
-      const cur = lib(x.id), o = Object.assign({}, x); delete o.id; delete o.v;
-      if (!cur) { if ((x.v || 1) > sv) DB.put('lib/' + x.id, o); return; }
-      const add = {}, ada = hasBacaan(cur);   // bacaan yang Mira dah isi tak diganti dengan surah / ayat
-      Object.keys(o).forEach(k => { if (!(k in cur) && !(ada && (k === 'surah' || k === 'q'))) add[k] = o[k]; });
-      if (!ada && cur.src === 'umum' && o.src && o.src !== 'umum' && (o.q || o.surah)) add.src = o.src;
-      if (Object.keys(add).length) DB.merge('lib/' + x.id, add);
-    });
-    DB.put('priv/' + S.uid + '/seed', { v: SV });
-  }
-
   /* ---------- render ---------- */
   const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal };
   function render() {
@@ -525,7 +512,6 @@
     if (kunci()) { S.gate = 'kod'; tb.hidden = true; sh.hidden = true; if (!$('#g-kod')) app.innerHTML = vGate(); return; }
     if (!S.uid || !DB.get('prof/' + S.uid)) { tb.hidden = true; sh.hidden = true; app.innerHTML = vGate(); return; }
     tb.hidden = false;
-    seedUp();
     tb.innerHTML = TABS.map(t => `<button class="${t[0] === S.tab ? 'on' : ''}" data-act="tab" data-t="${t[0]}" aria-label="${t[1]}"><svg class="ic"><use href="#i-${t[0]}"/></svg><b>${t[1]}</b></button>`).join('');
     app.innerHTML = VIEWS[S.tab]();
     if (S.sheet) {
@@ -570,6 +556,10 @@
       const name = val('pf-name'), pin = val('pf-pin');
       if (!name) return toast('Isi nama panggilan');
       if (!/^\d{4}$/.test(pin)) return toast('PIN mesti 4 angka');
+      // elak profil berganda: nama yang sama dah ada = orang tu patut pilih nama dia, bukan daftar baru
+      if (DB.list('prof/').some(p => String(p.name || '').trim().toLowerCase() === name.trim().toLowerCase())) {
+        S.gate = 'pilih'; render(); return toast('Nama ' + name + ' dah ada. Tekan nama kau dalam senarai dan masukkan PIN.');
+      }
       let r;
       try { r = await DB.auth.daftar(uidNew(), pin, { name, jawi: val('pf-jawi') || jawi(name), rel: val('pf-rel'), bio: val('pf-bio'), photo: S.photo || '' }); } catch (e) { return toast(e.message); }
       S.uid = DB.auth.uid(); S.photo = ''; S.jawiManual = false; S.tab = 'home'; render();
@@ -669,7 +659,12 @@
     lamaTutup() { DB.ls.set('lamaTutup', 1); render(); },
     lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, c); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
     tolak(el) { if (isAdmin() && confirm('Tolak cadangan ni? Ia akan dibuang.')) { DB.del('cad/' + el.dataset.id); toast('Ditolak'); } },
-    padam(el) { if (isAdmin() && confirm('Padam doa ni untuk semua orang?')) { DB.del('lib/' + el.dataset.id); S.open = ''; toast('Dipadam'); } },
+    padam(el) {
+      if (!isAdmin() || !confirm('Padam doa ni untuk semua orang?')) return;
+      const id = el.dataset.id;
+      if (SEED[id]) DB.put('lib/' + id, { hapus: 1, at: Date.now() }); else DB.del('lib/' + id);   // item terbina: tanda dipadam
+      S.open = ''; toast('Dipadam');
+    },
     /* keluarga */
     fam(el) { S.fam = el.dataset.u; window.scrollTo(0, 0); render(); },
     famBack() { S.fam = ''; render(); },
