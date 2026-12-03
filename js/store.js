@@ -76,8 +76,19 @@
     del(p) { delete cache[p]; queue(p, null); save(); emit(); },
     on: f => subs.push(f),
     pull,
+    flush: () => flush(),
     pending: () => outbox.length,
     async imgPut(id, data) { await idbDo('readwrite', s => s.put(data, id)); if (REMOTE) await call('imgput', { id, data }); },
+    /* doa yang ditambah dalam mod cuba (sebelum sync hidup) masih dalam localStorage 'ji:' phone ni.
+       Pulangkan item lib/ ciptaan sendiri (bukan set permulaan) yang belum ada dalam Sheet. */
+    lama() {
+      if (!REMOTE) return [];
+      let c = {}; try { c = JSON.parse(localStorage.getItem('ji:cache') || '{}') || {}; } catch (e) {}
+      // tolak: item set permulaan, yang dah ada dalam Sheet, dan yang pernah dibawa masuk (walaupun kemudian dipadam)
+      const seed = new Set((window.JI_SEED || []).map(x => x.id)), siap = new Set(ls.get('lamaSiap', []));
+      return Object.keys(c).filter(p => p.startsWith('lib/') && c[p] && typeof c[p] === 'object' && !seed.has(p.slice(4)) && !cache[p] && !siap.has(p.slice(4)))
+        .map(p => Object.assign(clone(c[p]), { _id: p.slice(4) }));
+    },
     async imgGet(id) {
       let d = await idbDo('readonly', s => s.get(id)).catch(() => null);
       if (!d && REMOTE) { d = (await call('imgget', { id })).data; idbDo('readwrite', s => s.put(d, id)).catch(() => {}); }

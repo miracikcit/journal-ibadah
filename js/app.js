@@ -292,7 +292,11 @@
         <span class="ttl">${esc(c.t)}</span><span class="sm">Dari ${esc((DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${bacaan(c)}
         <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div></div>`).join('')}</div>` : '';
     const mineCad = !adm ? cad.filter(c => c.by === S.uid) : [];
-    return head('Doa', '', `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`) + inbox +
+    const lama = adm && !DB.ls.get('lamaTutup', 0) ? DB.lama() : [];
+    const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
+        <p class="sm" style="overflow-wrap:anywhere">Doa yang kau tambah sebelum sync keluarga hidup: ${lama.slice(0, 5).map(i => esc(i.t)).join(', ')}${lama.length > 5 ? ', …' : ''}</p>
+        <div class="btns"><button class="btn" data-act="lamaMasuk">Bawa masuk ${lama.length} doa</button><button class="btn ghost" data-act="lamaTutup">Abaikan</button></div></div>` : '';
+    return head('Doa', '', `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`) + lamaBox + inbox +
       (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '') +
       `<div class="menu">${['Semua'].concat(CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
       (S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
@@ -646,6 +650,23 @@
       } else { DB.put('cad/' + uidNew(), Object.assign(it, { by: S.uid, at: Date.now() })); toast('Cadangan dihantar untuk kelulusan'); }
       if (S.sheet === sheet) closeSheet();
     },
+    async lamaMasuk() {
+      if (!isAdmin()) return;
+      const lama = DB.lama(), siap = DB.ls.get('lamaSiap', []); let n = 0, gagal = 0;
+      for (const it of lama) {
+        const id = it._id; delete it._id;
+        if (/^i:/.test(it.img || '')) {   // gambar dalam phone: hantar ke Sheet juga
+          try { const d = await DB.imgGet(it.img.slice(2)); if (d) await DB.imgPut(it.img.slice(2), d); else it.img = ''; } catch (e) { gagal++; continue; }
+        }
+        DB.put('lib/' + id, Object.assign(it, { at: Date.now() })); siap.push(id); n++;
+      }
+      DB.ls.set('lamaSiap', siap);
+      await DB.flush().catch(() => {});   // outbox kekal dalam phone kalau gagal; dihantar semula bila online
+      const tunggu = DB.pending() > 0;
+      toast(n + ' doa ' + (tunggu ? 'disimpan, akan dihantar ke keluarga bila ada internet' : 'dibawa masuk') + (gagal ? '. ' + gagal + ' gagal (gambar tak dapat dihantar), tekan lagi bila ada internet' : ''));
+      render();
+    },
+    lamaTutup() { DB.ls.set('lamaTutup', 1); render(); },
     lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, c); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
     tolak(el) { if (isAdmin() && confirm('Tolak cadangan ni? Ia akan dibuang.')) { DB.del('cad/' + el.dataset.id); toast('Ditolak'); } },
     padam(el) { if (isAdmin() && confirm('Padam doa ni untuk semua orang?')) { DB.del('lib/' + el.dataset.id); S.open = ''; toast('Dipadam'); } },
@@ -713,7 +734,7 @@
     hm(el) { const m = S.hm || new Date(); S.hm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); }
   };
 
-  const SEKALI = new Set(['gKod', 'gPin', 'gDaftar', 'pinReset', 'formSave']);
+  const SEKALI = new Set(['gKod', 'gPin', 'gDaftar', 'pinReset', 'formSave', 'lamaMasuk']);
   document.addEventListener('click', ev => {
     const el = ev.target.closest('[data-act]');
     if (!el) { if (ev.target.id === 'sheet') closeSheet(); return; }

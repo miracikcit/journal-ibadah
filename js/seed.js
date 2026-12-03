@@ -5,7 +5,7 @@
    - 8 zikir di bawah (src 'hadis', ar ditaip) MENUNGGU sumber dari Mira untuk disahkan.
    - Niat: lafaz BM + EN sahaja; Arab dan rumi menunggu sumber dari Mira.
    v = versi set permulaan bila item ditambah (tiada = 1). Naikkan JI_SEEDV bila tambah item atau medan baru. */
-window.JI_SEEDV = 2;
+window.JI_SEEDV = 3;
 window.JI_SEED = [
   /* zikir */
   { id: 'z-subhanallah', t: 'Subhanallah', cat: 'Harian', zikir: 'Lepas solat', n: 33, src: 'hadis', ar: 'سُبْحَانَ اللّٰهِ', rumi: 'Subhanallah', bm: 'Maha Suci Allah.', en: 'Glory be to Allah.', ord: 1 },
@@ -31,7 +31,7 @@ window.JI_SEED = [
     nota: 'Doa Nabi Ibrahim A.S untuk memohon Allah menjaga solat kita, untuk diri, keluarga dan keturunan. Doa ini juga memohon keampunan untuk diri, kedua ibu bapa dan orang-orang mukmin.' },
 
   /* dari Planner Mira (disalin sekali, 3 Dis 2026) */
-  { id: 'd-hasan-husain', v: 2, t: 'Doa Rasulullah untuk cucu baginda', cat: 'Anak', slot: 'pagi', src: 'hadis', ref: 'Riwayat al-Bukhari', img: 'data/img/hasan-husain.jpg',
+  { id: 'd-hasan-husain', v: 2, t: 'Doa Rasulullah untuk cucu baginda', cat: 'Anak', slot: 'pagi', src: 'hadis', ref: 'Riwayat al-Bukhari 3371', ar: 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّةِ مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ، وَمِنْ كُلِّ عَيْنٍ لاَمَّةٍ',
     rumi: 'A\'udzu bikalimatillahit-tammati min kulli syaitanin wa hammatin, wa min kulli \'aynin lammah.',
     bm: 'Aku berlindung dengan kalimah-kalimah Allah yang sempurna daripada setiap syaitan dan binatang berbisa, dan daripada setiap mata yang jahat.',
     en: 'I seek refuge in the perfect words of Allah from every devil and every poisonous creature, and from every evil eye.',
@@ -66,5 +66,67 @@ window.JI_SEED = [
   { id: 'n-wuduk', v: 2, t: 'Niat wuduk', cat: 'Niat', sub: 'Lain-lain', src: 'umum', bm: 'Sahaja aku mengangkat hadas kecil kerana Allah Taala.', en: 'I intend to lift the minor state of impurity for the sake of Allah Ta\'ala.', ord: 1 },
   { id: 'n-mandi-wajib', v: 2, t: 'Niat mandi wajib', cat: 'Niat', sub: 'Lain-lain', src: 'umum', bm: 'Sahaja aku mengangkat hadas besar kerana Allah Taala.', en: 'I intend to lift the major state of impurity for the sake of Allah Ta\'ala.', ord: 2 },
   { id: 'n-mandi-jumaat', v: 2, t: 'Niat mandi sunat Jumaat', cat: 'Niat', sub: 'Lain-lain', src: 'umum', bm: 'Sahaja aku mandi sunat hari Jumaat kerana Allah Taala.', en: 'I intend to take the sunnah bath of Friday for the sake of Allah Ta\'ala.', ord: 3 },
-  { id: 'n-tayammum', v: 2, t: 'Niat tayammum', cat: 'Niat', sub: 'Lain-lain', src: 'umum', bm: 'Sahaja aku bertayammum untuk mengharuskan solat fardu kerana Allah Taala.', en: 'I intend to perform tayammum to make the obligatory prayer permissible for the sake of Allah Ta\'ala.', ord: 4 }
+  { id: 'n-tayammum', v: 2, t: 'Niat tayammum', cat: 'Niat', sub: 'Lain-lain', src: 'umum', bm: 'Sahaja aku bertayammum untuk mengharuskan solat fardu kerana Allah Taala.', en: 'I intend to perform tayammum to make the obligatory prayer permissible for the sake of Allah Ta\'ala.', ord: 4 },
+  /* dari folder Drive "Doa" Mira (3 Dis 2026, kumpulan 1: 20 screenshot paling baru).
+     Arab doa hadis diambil terus dari data hadis (fawazahmed0/hadith-api) ikut rujukan, bukan ditaip; Arab Al-Quran dari data mushaf.
+     Item tanpa Arab dalam screenshot (atau tanpa rujukan) disimpan rumi / BM sahaja. */
+  { id: 'd-jibril', v: 3, t: 'Doa berlindung dari syaitan (Doa Jibril)', cat: 'Diri', slot: 'malam', src: 'hadis', ref: 'Riwayat at-Tirmizi 3528 (lafaz ini; Abu Daud 3893 tanpa "wa \'iqabihi")', ar: 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّةِ مِنْ غَضَبِهِ وَعِقَابِهِ وَشَرِّ عِبَادِهِ وَمِنْ هَمَزَاتِ الشَّيَاطِينِ وَأَنْ يَحْضُرُونِ',
+    rumi: 'A\'udzu bikalimatillahit-tammati min ghadabihi wa \'iqabihi wa syarri \'ibadihi wa min hamazatisy-syayatini wa an yahdhurun.',
+    bm: 'Aku berlindung dengan kalimah-kalimah Allah yang sempurna daripada kemurkaan-Nya, azab-Nya, kejahatan hamba-hamba-Nya, bisikan syaitan dan daripada kehadiran mereka.',
+    en: 'I seek refuge in the perfect words of Allah from His anger and His punishment, from the evil of His servants, from the whispers of the devils and from their presence.',
+    nota: 'Rasulullah ajar doa ini bila terkejut atau takut dalam tidur.', ord: 5 },
+  { id: 'd-keluar-rumah', v: 3, t: 'Doa keluar rumah (bertawakal)', cat: 'Harian', slot: 'pagi', src: 'hadis', ref: 'Riwayat Abu Daud 5095', ar: 'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ لاَ حَوْلَ وَلاَ قُوَّةَ إِلاَّ بِاللَّهِ',
+    rumi: 'Bismillahi tawakkaltu \'alallah, la hawla wa la quwwata illa billah.',
+    bm: 'Dengan nama Allah, aku bertawakal kepada Allah. Tiada daya dan kekuatan melainkan dengan pertolongan Allah.',
+    en: 'In the name of Allah, I place my trust in Allah. There is no power and no strength except with Allah.',
+    nota: 'Dibaca bila keluar rumah. Dikongsi juga sebagai doa membuka bulan baru.', ord: 3 },
+  { id: 'd-sebelum-tidur', v: 3, t: 'Doa sebelum tidur (berserah diri)', cat: 'Harian', slot: 'malam', src: 'hadis', ref: 'Riwayat al-Bukhari 6315', ar: 'اللَّهُمَّ أَسْلَمْتُ نَفْسِي إِلَيْكَ، وَوَجَّهْتُ وَجْهِي إِلَيْكَ، وَفَوَّضْتُ أَمْرِي إِلَيْكَ، وَأَلْجَأْتُ ظَهْرِي إِلَيْكَ، رَغْبَةً وَرَهْبَةً إِلَيْكَ، لاَ مَلْجَأَ وَلاَ مَنْجَا مِنْكَ إِلاَّ إِلَيْكَ، آمَنْتُ بِكِتَابِكَ الَّذِي أَنْزَلْتَ، وَنَبِيِّكَ الَّذِي أَرْسَلْتَ',
+    rumi: 'Allahumma aslamtu nafsi ilaik, wa wajjahtu wajhi ilaik, wa fawwadhtu amri ilaik, wa alja\'tu zhahri ilaik, raghbatan wa rahbatan ilaik, la malja\'a wa la manja minka illa ilaik, amantu bikitabikalladzi anzalt, wa nabiyyikalladzi arsalt.',
+    bm: 'Ya Allah, aku serahkan diriku kepada-Mu, aku hadapkan wajahku kepada-Mu, aku serahkan urusanku kepada-Mu dan aku sandarkan belakangku kepada-Mu, dengan penuh harap dan takut kepada-Mu. Tiada tempat berlindung dan tempat selamat daripada-Mu melainkan kepada-Mu. Aku beriman dengan kitab-Mu yang Engkau turunkan dan nabi-Mu yang Engkau utus.',
+    en: 'O Allah, I submit myself to You, I turn my face to You, I entrust my affairs to You and I rely on You, in hope and in awe of You. There is no refuge and no escape from You except to You. I believe in Your Book which You revealed and in Your Prophet whom You sent.',
+    nota: 'Tidur mengiring ke kanan, jadikan doa ini kata-kata terakhir sebelum tidur. Dalam screenshot tertulis "wa birasulika"; dalam hadis Rasulullah betulkan kepada "wa nabiyyika".', ord: 4 },
+  { id: 'd-kufur-fakir', v: 3, t: 'Doa berlindung dari kufur, fakir dan azab kubur', cat: 'Diri', slot: 'pagi', src: 'hadis', ref: 'Riwayat Abu Daud 5090', ar: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْكُفْرِ وَالْفَقْرِ اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عَذَابِ الْقَبْرِ لاَ إِلَهَ إِلاَّ أَنْتَ',
+    rumi: 'Allahumma inni a\'udzubika minal kufri wal faqr, Allahumma inni a\'udzubika min \'adzabil qabr, la ilaha illa ant.',
+    bm: 'Ya Allah, aku berlindung kepada-Mu daripada kekufuran dan kefakiran. Ya Allah, aku berlindung kepada-Mu daripada azab kubur. Tiada Tuhan melainkan Engkau.',
+    en: 'O Allah, I seek refuge in You from disbelief and poverty. O Allah, I seek refuge in You from the punishment of the grave. There is no god but You.',
+    nota: 'Dibaca 3 kali waktu pagi dan 3 kali waktu petang.', ord: 5 },
+  { id: 'd-sayyidul-istighfar', v: 3, t: 'Sayyidul Istighfar', cat: 'Diri', slot: 'pagi', src: 'hadis', ref: 'Riwayat al-Bukhari 6306', ar: 'اللَّهُمَّ أَنْتَ رَبِّي، لاَ إِلَهَ إِلاَّ أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَىَّ وَأَبُوءُ لَكَ بِذَنْبِي، فَاغْفِرْ لِي، فَإِنَّهُ لاَ يَغْفِرُ الذُّنُوبَ إِلاَّ أَنْتَ',
+    rumi: 'Allahumma anta rabbi, la ilaha illa ant, khalaqtani wa ana \'abduk, wa ana \'ala \'ahdika wa wa\'dika mastatha\'t, a\'udzubika min syarri ma shana\'t, abu\'u laka bini\'matika \'alayya wa abu\'u bidzanbi, faghfirli, fa innahu la yaghfirudz-dzunuba illa ant.',
+    bm: 'Ya Allah, Engkaulah Tuhanku, tiada Tuhan melainkan Engkau. Engkau ciptakan aku dan aku hamba-Mu. Aku berpegang pada janji-Mu sedaya upayaku. Aku berlindung kepada-Mu daripada keburukan perbuatanku. Aku mengakui nikmat-Mu kepadaku dan aku mengakui dosaku, maka ampunilah aku, kerana tiada yang mengampunkan dosa melainkan Engkau.',
+    en: 'O Allah, You are my Lord, there is no god but You. You created me and I am Your servant. I hold to Your covenant and promise as best I can. I seek refuge in You from the evil of what I have done. I acknowledge Your favour upon me and I acknowledge my sin, so forgive me, for none forgives sins but You.',
+    nota: 'Sesiapa membacanya dengan yakin pada siang hari lalu meninggal sebelum petang, dia ahli syurga; begitu juga pada waktu malam.', ord: 6 },
+  { id: 'd-rezeki-baik', v: 3, t: 'Doa ilmu bermanfaat, rezeki baik dan amalan diterima', cat: 'Harian', slot: 'pagi', src: 'hadis', ref: 'Riwayat Ibnu Majah 925', ar: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلاً مُتَقَبَّلاً',
+    rumi: 'Allahumma inni as\'aluka \'ilman nafi\'a, wa rizqan thayyiba, wa \'amalan mutaqabbala.',
+    bm: 'Ya Allah, aku memohon kepada-Mu ilmu yang bermanfaat, rezeki yang baik dan amalan yang diterima.',
+    en: 'O Allah, I ask You for beneficial knowledge, good provision and accepted deeds.',
+    nota: 'Rasulullah membacanya selepas memberi salam solat Subuh.', ord: 4 },
+  { id: 'd-rumah-selamat', v: 3, t: 'Ayat untuk rumah (dari pencuri dan gangguan)', cat: 'Keluarga', slot: 'malam', src: 'quran', ref: 'An-Nisa\', ayat 85', q: [[4, 85]], ord: 2,
+    nota: 'Yang dikongsi: penghujung ayat "wa kanallahu \'ala kulli syai\'in muqita" (Allah Maha Kuasa atas segala sesuatu). Ambil air, baca ayat ini, kemudian percikkan air di sudut dan sekeliling rumah.' },
+  { id: 'd-nabi-yusuf', v: 3, t: 'Doa Nabi Yusuf (wafat dalam Islam)', cat: 'Diri', slot: 'tmalam', src: 'quran', ref: 'Yusuf, ayat 101', q: [[12, 101]], ord: 7,
+    nota: 'Yang diamalkan: penghujung ayat "Anta waliyyi fid-dunya wal-akhirah, tawaffani muslima wa alhiqni bish-shalihin".' },
+  { id: 'd-arwah-ibubapa', v: 3, t: 'Amalan untuk arwah ibu bapa', cat: 'Keluarga', slot: 'malam', src: 'quran', ref: 'Ibrahim, ayat 41', q: [[14, 41]], ord: 3,
+    nota: 'Dikongsi: 1. Selawat "Allahumma solli \'ala sayyidina Muhammad wa \'ala ali sayyidina Muhammad" 100 kali. 2. Doa ayat ini 100 kali, untuk arwah kedua ibu bapa.' },
+  { id: 'd-sembuh', v: 3, t: 'Doa Nabi Ayub ketika sakit', cat: 'Diri', slot: 'malam', src: 'quran', ref: 'Al-Anbiya\', ayat 83', q: [[21, 83]], ord: 8,
+    nota: 'Yang diamalkan: "Rabbi anni massaniyadh-dhurru wa anta arhamur-rahimin". Dikongsi: baca 3 kali sebelum tidur.' },
+  { id: 'd-radhitu', v: 3, t: 'Zikir pagi: Radhitu billahi rabba', cat: 'Harian', slot: 'pagi', src: 'kongsi', ref: 'Dikongsi sebagai riwayat at-Thabrani',
+    rumi: 'Radhitu billahi rabba, wa bil-islami dina, wa bi Muhammadin nabiyya wa rasula. Rabbi zidni \'ilman nafi\'a, warzuqni fahma.',
+    bm: 'Aku reda Allah sebagai Tuhan, Islam sebagai agama dan Muhammad sebagai nabi dan rasul. Ya Tuhanku, tambahkanlah ilmu yang bermanfaat dan kurniakanlah aku kefahaman.',
+    en: 'I am pleased with Allah as my Lord, Islam as my religion and Muhammad as my Prophet and Messenger. My Lord, increase me in beneficial knowledge and grant me understanding.',
+    nota: 'Dibaca setiap pagi.', ord: 5 },
+  { id: 'd-ya-ghaniy', v: 3, t: 'Doa kekayaan sebelum Subuh', cat: 'Harian', slot: 'tmalam', src: 'kongsi',
+    rumi: 'Allahumma ya Ghaniy ya Mughni, aghnini bila sabab, fa innaka \'ala kulli syai\'in qadir.',
+    bm: 'Ya Allah, Tuhan Yang Maha Kaya, Tuhan Yang Memberi kekayaan, kayakanlah aku tanpa sebarang sebab, sesungguhnya Engkau Maha Berkuasa atas setiap sesuatu.',
+    en: 'O Allah, the Rich, the Enricher, enrich me without any means, for You have power over all things.',
+    nota: 'Dikongsi: baca sebelum solat Subuh.', ord: 6 },
+  { id: 'd-bm-tidur', v: 3, t: 'Doa BM sebelum tidur (10 doa)', cat: 'Harian', slot: 'malam', src: 'kongsi', ord: 7,
+    nota: '1. Ya Allah, ampunilah dosa-dosaku, dosa kedua orang tuaku, keluargaku dan seluruh umat Islam.\n2. Ya Allah, berikanlah kesihatan, kekuatan dan umur yang penuh keberkatan.\n3. Ya Allah, lancarkanlah rezekiku, beri rezeki yang halal, berkat dan mencukupi keperluanku.\n4. Ya Allah, tenangkanlah hatiku, jauhkan aku dari rasa sedih, gelisah dan ketakutan.\n5. Ya Allah, jagalah keluargaku. Lindungi mereka di dunia dan akhirat.\n6. Ya Allah, mudahkanlah setiap urusanku, baik urusan dunia mahupun urusan akhiratku.\n7. Ya Allah, kuatkanlah imanku dan istiqamahkan aku di atas jalan-Mu hingga akhir hayatku.\n8. Ya Allah, berkatilah rumahku, jadikan rumahku tempat yang penuh ketenangan, keberkatan dan ketaatan kepada-Mu.\n9. Ya Allah, jadikan aku peribadi yang lebih baik, bermanfaat bagi sesama dan dicintai kerana-Mu.\n10. Ya Allah, berikanlah kepadaku kebaikan di dunia, kebaikan di akhirat, serta lindungilah aku dari seksa api neraka.' },
+  { id: 'd-bm-harian', v: 3, t: 'Doa BM harian (baca perlahan, aminkan)', cat: 'Harian', slot: 'pagi', src: 'kongsi', ord: 8,
+    nota: '1. Ya Allah, jagalah diriku.\n2. Ya Allah, berkatilah hidupku.\n3. Ya Allah, sihatkanlah badanku.\n4. Ya Allah, tenangkanlah hatiku.\n5. Ya Allah, berkatilah rumahku.\n6. Ya Allah, jagalah keluargaku.\n7. Ya Allah, mudahkanlah rezekiku.\n8. Ya Allah, kuatkanlah imanku.\n9. Ya Allah, lancarkanlah semua urusanku.\n10. Ya Allah, limpahkanlah keberkatan untukku dan keluargaku.\n11. Ya Allah, kabulkanlah doa-doaku, harapan dan setiap usahaku.\n\nAamiin ya Rabbal \'alamin.' },
+  { id: 'd-zikir-3x', v: 3, t: 'Zikir harian 3 kali', cat: 'Amalan', slot: 'petang', src: 'kongsi', ord: 3,
+    nota: 'Setiap satu 3 kali:\nAstaghfirullah\nSubhanallah\nAlhamdulillah\nAllahu Akbar\nLa ilaha illallah\nSubhanallahi wa bihamdih\nSubhanallahil \'azim\nHasbunallah wa ni\'mal wakil\nLa hawla wa la quwwata illa billah\nYa Hayyu ya Qayyum, birahmatika astaghith\nShallallahu \'alaihi wa sallam\nRabbi inni lima anzalta ilayya min khairin faqir\nAllahumma inni as\'aluka husnal khatimah\nAllahumma inni as\'alukal jannah' },
+  { id: 'd-zikir-ampun', v: 3, t: 'Zikir ampun dosa dan husnul khatimah', cat: 'Amalan', slot: 'malam', src: 'kongsi', ord: 4,
+    nota: 'Setiap satu 3 kali:\nAstaghfirullah\nAllahu Akbar\nSubhanallah\nAlhamdulillah\nLa ilaha illallah\nAllahumma solli \'ala sayyidina Muhammad wa \'ala ali sayyidina Muhammad\nLa hawla wa la quwwata illa billahil \'aliyyil \'azim\nAllahumma ajirni minannar\nAllahumma inni as\'aluka husnal khatimah\nAllahumma innaka \'afuwwun tuhibbul \'afwa fa\'fu \'anni\nAllahumma inni as\'aluka ridhaka wal jannah' },
+  { id: 'd-ramadhan-4', v: 3, t: '4 amalan sepanjang Ramadhan', cat: 'Amalan', src: 'kongsi', ord: 5,
+    nota: '1. Perbanyak istighfar: "Astaghfirullahal \'azim alladzi la ilaha illa huwal hayyul qayyumu wa atubu ilaih."\n2. Perbanyak syahadah: "Asyhadu an la ilaha illallah, wa asyhadu anna Muhammadar rasulullah."\n3. Minta syurga dan dijauhkan dari neraka: "Allahumma inni as\'alukal jannah wa a\'udzubika minan nar."\n4. Mohon keredaan Allah: "Allahumma inna nas\'aluka ridhaka wal jannah, wa na\'udzubika min sakhatika wan nar."' }
+
 ];
