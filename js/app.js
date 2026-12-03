@@ -267,11 +267,11 @@
           `<button class="ck ${tk[r.k] ? 'on' : ''}" data-act="tick" data-k="${esc(r.k)}" aria-label="Tanda dah buat">${tk[r.k] ? '✓' : ''}</button></div>`;
       });
     });
-    /* cover "Malam kaca" (Mira pilih 3 Dis 2026): salam Jawi di atas, gambar kiri + tajuk dan nama Jawi kanan, mihrab emas, kad tarikh kaca */
-    return `<div class="cover"><svg class="mihrab" viewBox="0 0 100 130" fill="none" aria-hidden="true"><path d="M8 130V58C8 30 30 12 50 4c20 8 42 26 42 54v72"/><path d="M16 130V60c0-24 18-39 34-46 16 7 34 22 34 46v70" opacity=".5"/></svg>
+    /* cover "Malam emas padat" (option C, Mira pilih 3 Dis 2026): gambar kiri, tajuk tengah, nama Jawi kanan; salam Jawi antara dua garis emas; kad tarikh kaca emas */
+    return `<div class="cover">
       <div class="ph-head" style="justify-content:flex-end">${modeBtn()}<button class="who" data-act="profil" aria-label="Profil">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(String(p.name || '?').slice(0, 1))}</button></div>
-      <div class="hero"><span class="salam">السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ</span>
-        <div class="idn">${avatar(p, 'pf')}<div class="nm2"><span class="lbl">Jurnal ibadah keluarga</span><span class="bk">Journal Ibadah</span><span class="jnama">${esc(p.jawi || p.name || '')}</span></div></div></div>
+      <div class="hero"><div class="idn">${avatar(p, 'pf')}<div class="nm2"><span class="bk">Journal Ibadah</span><span class="lbl">Jurnal ibadah keluarga</span></div><span class="jnama">${esc(p.jawi || p.name || '')}</span></div>
+        <span class="salam">السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ</span></div>
       <div class="day"><span class="l">${H.fmtM(now)}</span><span class="h">${esc(H.fmtH(h))}</span>
         ${isl ? `<span class="isl">${isl}</span>` : ''}
         <button class="glass" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button></div></div>
