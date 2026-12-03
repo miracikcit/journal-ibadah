@@ -5,7 +5,7 @@
    - 8 zikir di bawah (src 'hadis', ar ditaip) MENUNGGU sumber dari Mira untuk disahkan.
    - Niat: lafaz BM + EN sahaja; Arab dan rumi menunggu sumber dari Mira.
    v = versi set permulaan bila item ditambah (tiada = 1). Naikkan JI_SEEDV bila tambah item atau medan baru. */
-window.JI_SEEDV = 11;
+window.JI_SEEDV = 12;
 window.JI_SEED = [
   /* zikir */
   { id: 'z-subhanallah', t: 'Subhanallah', cat: 'Harian', zikir: 'Lepas solat', n: 33, src: 'hadis', ar: 'سُبْحَانَ اللّٰهِ', rumi: 'Subhanallah', bm: 'Maha Suci Allah.', en: 'Glory be to Allah.', ord: 1 },
@@ -834,6 +834,11 @@ window.JI_SEED = [
   { id: 'z-istighfar-mukminin', v: 11, t: 'Istighfar Untuk Semua Mukmin', cat: 'Ampun', zikir: 'Bebas', n: 27, src: 'kongsi',
     rumi: 'Astaghfirullaha lil mu\'minina wal mu\'minat.',
     bm: 'Aku memohon ampun kepada Allah untuk orang mukmin lelaki dan perempuan.',
-    en: 'I seek Allah\'s forgiveness for the believing men and women.' }
+    en: 'I seek Allah\'s forgiveness for the believing men and women.' },
+  { id: 'd-kebaikan-hari-ini', v: 12, t: 'Doa Memohon Kebaikan Hari Ini', cat: 'Harian', src: 'hadis', ref: 'Riwayat Abu Daud 5084', ar: 'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ رَبِّ الْعَالَمِينَ اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذَا الْيَوْمِ فَتْحَهُ وَنَصْرَهُ وَنُورَهُ وَبَرَكَتَهُ وَهُدَاهُ وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهِ وَشَرِّ مَا بَعْدَهُ',
+    rumi: 'Asbahna wa asbahal mulku lillahi rabbil \'alamin. Allahumma inni as\'aluka khaira hadzal yaum, fathahu wa nasrahu wa nurahu wa barakatahu wa hudah, wa a\'udzubika min syarri ma fihi wa syarri ma ba\'dah.',
+    bm: 'Kami memasuki waktu pagi dan seluruh kerajaan milik Allah, Tuhan sekalian alam. Ya Allah, aku memohon kebaikan hari ini: kemenangannya, pertolongannya, cahayanya, keberkatannya dan petunjuknya. Aku berlindung kepada-Mu daripada keburukan yang ada padanya dan keburukan selepasnya.',
+    en: 'We have entered the morning and all dominion belongs to Allah, Lord of the worlds. O Allah, I ask You for the good of this day: its victory, help, light, blessing and guidance, and I seek refuge in You from the evil in it and after it.',
+    nota: 'Dibaca waktu pagi; begitu juga waktu petang (ganti "asbahna wa asbaha" dengan "amsaina wa amsa").' }
 
 ];
