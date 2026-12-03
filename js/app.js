@@ -380,6 +380,7 @@
           <div class="ring" style="background:conic-gradient(var(--pine) ${pct}%,var(--line) 0)"><div><span class="c num">${n}</span><span class="sm num">daripada ${tgt}</span></div></div>
           <span class="sm">Tekan mana-mana dalam kotak ni untuk kira</span></button>
         ${terjBox(it.bm, it.en)}
+        ${it.nota ? `<div class="nota">${esc(it.nota)}</div>` : ''}${it.ref ? `<div class="sm">${esc(it.ref)}</div>` : ''}
         <div class="btns"><button class="btn ghost" data-act="reset" data-id="${esc(it._id)}">Ulang dari 0</button></div>
         <div class="box">${its.map((x, i) => `<button class="row" data-act="zi" data-i="${i}"><span class="grow ttl" ${i === S.zi ? 'style="color:var(--pine)"' : ''}>${esc(x.t)}</span><span class="sm num">${cnt[x._id] || 0} / ${x.n || 33}</span></button>`).join('')}</div>`
         : '<p class="empty">Belum ada zikir dalam set ni.</p>');
