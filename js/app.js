@@ -14,7 +14,8 @@
   const SLOT_AMALAN = ['pagi', 'tengahari', 'petang', 'malam', 'tmalam'];
   const slotName = k => (SLOTS.find(s => s[0] === k) || ['', ''])[1];
   const FARDU = [['subuh', 'Subuh', 'pagi', '05:50'], ['zohor', 'Zohor', 'tengahari', '13:05'], ['asar', 'Asar', 'petang', '16:27'], ['maghrib', 'Maghrib', 'malam', '19:02'], ['isyak', 'Isyak', 'malam', '20:16']];
-  const CATS = ['Harian', 'Anak', 'Diri', 'Pasangan', 'Keluarga', 'Amalan', 'Niat'];
+  const CATS = ['Harian', 'Perlindungan', 'Ampun', 'Diri', 'Anak', 'Pasangan', 'Keluarga', 'Niat', 'Amalan'];   // borang: semua
+  const DOA_CATS = CATS.filter(c => c !== 'Amalan');   // menu tab Doa: amalan duduk dalam tab Amalan
   const NIAT_SUB = ['Solat sunat', 'Puasa', 'Lain-lain'];
   const SRC = { quran: ['Al-Quran', 'q'], hadis: ['Hadis', 'h'], kongsi: ['Amalan dikongsi', 'a'], umum: ['', ''] };
   const ZSETS = ['Lepas solat', 'Pagi', 'Petang', 'Sebelum tidur', 'Bebas'];
@@ -63,16 +64,22 @@
   const qLoading = {};
   function needSurah(k) { if (Q.surah[k] || qLoading[k]) return; qLoading[k] = 1; loadSurah(k).then(render).catch(() => {}).finally(() => { delete qLoading[k]; }); }
   /* basmala pembukaan surah (selain Al-Fatihah dan At-Taubah): Arab, rumi, dan BM / EN bila terj */
+  /* satu kotak terjemahan; butang kecil BM | EN di penjuru tukar SEMUA kotak serentak (pilihan diingat dalam phone) */
+  function terjBox(bm, en) {
+    if (!bm && !en) return '';
+    if (!bm || !en) return `<div class="tx solo ${bm ? 'bm' : 'en'}"><b>${bm ? 'BM' : 'EN'}</b>${esc(bm || en)}</div>`;
+    return `<div class="tx dua"><button class="lg" data-act="lang" aria-label="Tukar terjemahan BM / EN"><span class="l-bm">BM</span><span class="l-en">EN</span></button><span class="t-bm">${esc(bm)}</span><span class="t-en" lang="en">${esc(en)}</span></div>`;
+  }
   function basmala(n, terj) {
     const b = Q.ayat && Q.ayat['1:1']; if (!b || !n || n === 1 || n === 9) return '';
     return `<div class="bis"><div class="arab">${esc(b.ar)}</div><div class="rumi">${esc(b.ru)}</div>` +
-      (terj ? `<div class="tx bm"><b>BM</b>${esc(b.bm)}</div><div class="tx en"><b>EN</b>${esc(b.en)}</div>` : '') + '</div>';
+      (terj ? terjBox(b.bm, b.en) : '') + '</div>';
   }
   /* surah penuh dalam bacaan (cth Al-Mulk sebelum tidur) */
   function surahBacaan(n) {
     const d = Q.surah['s' + n]; if (!d) { needSurah('s' + n); return '<div class="sm">Memuatkan surah…</div>'; }
     return basmala(n, true) + d.a.map(v => `<div class="sv"><div class="arab">${esc(v.ar)} <span class="aya">${v.no}</span></div><div class="rumi">${esc(v.ru)}</div>` +
-      `<div class="tx bm"><b>BM</b>${esc(v.bm)}</div><div class="tx en"><b>EN</b>${esc(v.en)}</div></div>`).join('');
+      terjBox(v.bm, v.en) + '</div>').join('');
   }
   const rakItem = k => RAK.lazim.concat(RAK.sunat).find(x => x.k === k) || { k, t: '', s: '' };
   const tickDoc = () => DB.get('priv/' + S.uid + '/tick-' + today()) || { k: {} };
@@ -194,8 +201,7 @@
     else if (it.img) h += /^i:/.test(it.img) ? `<img class="arimg" data-img="${esc(it.img.slice(2))}" alt="Ayat Arab">` : `<img class="arimg" src="${esc(it.img)}" alt="Ayat Arab">`;
     else if (it.q) h += '<div class="sm">Memuatkan ayat…</div>';
     if (rumi) h += `<div class="rumi">${esc(rumi)}</div>`;
-    if (bm) h += `<div class="tx bm"><b>BM</b>${esc(bm)}</div>`;
-    if (en) h += `<div class="tx en"><b>EN</b>${esc(en)}</div>`;
+    h += terjBox(bm, en);
     if (it.ref) h += `<div class="sm">${esc(it.ref)}</div>`;
     return h;
   }
@@ -286,13 +292,16 @@
         (mine.has(i._id) ? '<span class="add on">✓</span>' : `<button class="add" data-act="addLib" data-id="${esc(i._id)}" aria-label="Tambah ke garis masa">+</button>`) + '</div>').join('') ||
         '<div class="tr"><span class="tm"></span><span class="ln"></span><span class="sm">Belum ada cadangan</span><span></span></div>';
     });
-    return head('Amalan', 'Cadangan ikut waktu') + `<div class="box"><div class="tl">${tl}</div></div>`;
+    const amal = all.filter(i => i.cat === 'Amalan');
+    const senarai = amal.length ? `<div class="box"><span class="lbl">Senarai amalan</span>${amal.map(i => `<button class="row" data-act="lihat" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`).join('')}</div>` : '';
+    return head('Amalan', 'Amalan dan cadangan ikut waktu') + senarai + `<span class="lbl" style="padding:0 4px">Cadangan ikut waktu</span><div class="box"><div class="tl">${tl}</div></div>`;
   }
 
   /* ---------- Doa (termasuk Niat dan peti lulus) ---------- */
   function vDoa() {
     const adm = isAdmin(), cad = DB.list('cad/');
-    let list = libAll().filter(i => S.doaCat === 'Semua' ? i.cat !== 'Niat' : i.cat === S.doaCat);
+    // tab Doa: doa sahaja (zikir dalam tab Zikir, amalan dalam tab Amalan)
+    let list = libAll().filter(i => !i.zikir && i.cat !== 'Amalan' && (S.doaCat === 'Semua' ? i.cat !== 'Niat' : i.cat === S.doaCat));
     if (S.doaCat === 'Niat') list = list.filter(i => (i.sub || NIAT_SUB[0]) === S.niatSub);
     const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
         <span class="ttl">${esc(c.t)}</span><span class="sm">Dari ${esc((DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${bacaan(c)}
@@ -302,9 +311,12 @@
     const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
         <p class="sm" style="overflow-wrap:anywhere">Doa yang kau tambah sebelum sync keluarga hidup: ${lama.slice(0, 5).map(i => esc(i.t)).join(', ')}${lama.length > 5 ? ', …' : ''}</p>
         <div class="btns"><button class="btn" data-act="lamaMasuk">Bawa masuk ${lama.length} doa</button><button class="btn ghost" data-act="lamaTutup">Abaikan</button></div></div>` : '';
-    return head('Doa', '', `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`) + lamaBox + inbox +
+    const buka = !!S.open && list.some(i => i._id === S.open);
+    const kanan = buka ? '<button class="btn ghost" data-act="tutupDoa">‹ Kembali</button>'
+      : `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`;
+    return `<div class="${buka ? 'lekat' : ''}">` + head('Doa', '', kanan) + '</div>' + lamaBox + inbox +
       (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '') +
-      `<div class="menu">${['Semua'].concat(CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
+      `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
       (S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map(i => S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
           <button class="row" style="min-height:0" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>${bacaan(i)}
@@ -366,7 +378,7 @@
           ${it.ar ? `<div class="arab" style="text-align:center">${esc(it.ar)}</div>` : ''}<div class="rumi">${esc(it.rumi || it.t)}</div>
           <div class="ring" style="background:conic-gradient(var(--pine) ${pct}%,var(--line) 0)"><div><span class="c num">${n}</span><span class="sm num">daripada ${tgt}</span></div></div>
           <span class="sm">Tekan mana-mana dalam kotak ni untuk kira</span></button>
-        ${it.bm ? `<div class="tx bm"><b>BM</b>${esc(it.bm)}</div>` : ''}${it.en ? `<div class="tx en"><b>EN</b>${esc(it.en)}</div>` : ''}
+        ${terjBox(it.bm, it.en)}
         <div class="btns"><button class="btn ghost" data-act="reset" data-id="${esc(it._id)}">Ulang dari 0</button></div>
         <div class="box">${its.map((x, i) => `<button class="row" data-act="zi" data-i="${i}"><span class="grow ttl" ${i === S.zi ? 'style="color:var(--pine)"' : ''}>${esc(x.t)}</span><span class="sm num">${cnt[x._id] || 0} / ${x.n || 33}</span></button>`).join('')}</div>`
         : '<p class="empty">Belum ada zikir dalam set ni.</p>');
@@ -443,7 +455,7 @@
   function shLihat(o) {
     const it = lib(o.id); if (!it) return '';
     return `<div class="in">${head(it.t, it.cat || '', srcTag(it))}${hasBacaan(it) || it.src === 'quran' ? `<div class="box">${bacaan(it)}</div>` : '<p class="sm">Amalan ni tiada bacaan khusus.</p>'}
-      <button class="btn wide" data-act="addLib" data-id="${esc(o.id)}">+ Dashboard aku</button><button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+      <button class="btn wide" data-act="addLib" data-id="${esc(o.id)}">+ Dashboard aku</button>${isAdmin() ? `<div class="btns"><button class="btn ghost" data-act="form" data-id="${esc(o.id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(o.id)}">Padam</button></div>` : ''}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
   }
   function shAdd(o) {
     const it = o.id ? lib(o.id) : null;
@@ -482,7 +494,7 @@
       ${bis}${d.a.map(v => { const hid = S.sorok && !(S.rev || {})[v.no]; return `<div class="box ay" id="ay-${v.no}">
         <div class="row" style="min-height:0"><button class="add ${S.main === v.s + ':' + v.no ? 'on' : ''}" data-act="main" data-s="${v.s}" data-n="${v.no}" aria-label="Dengar ayat ${v.no}">${S.main === v.s + ':' + v.no ? '■' : '▶'}</button><span class="grow sm">Ayat ${v.no}${pos === v.no ? ' · penanda' : ''}</span><button class="btn ghost" data-act="tanda" data-k="${o.k}" data-n="${v.no}">${pos === v.no ? 'Ditanda' : 'Tanda sini'}</button></div>
         ${hid ? `<button class="hid" data-act="dedah" data-n="${v.no}">Cuba baca dulu, tekan untuk semak</button>` : `<div class="arab">${esc(v.ar)} <span class="aya">${v.no}</span></div>`}
-        ${hid ? '' : `<div class="rumi">${esc(v.ru)}</div>`}${S.terj && !hid ? `<div class="tx bm"><b>BM</b>${esc(v.bm)}</div><div class="tx en"><b>EN</b>${esc(v.en)}</div>` : ''}</div>`; }).join('')}
+        ${hid ? '' : `<div class="rumi">${esc(v.ru)}</div>`}${S.terj && !hid ? terjBox(v.bm, v.en) : ''}</div>`; }).join('')}
       <p class="sm">Teks: Mushaf Uthmani (Kompleks Raja Fahd). BM: Abdullah Basmeih. EN: Saheeh International. Audio: Mishary Alafasy, perlukan internet.</p></div>`;
   }
   function shZon() {
@@ -508,6 +520,7 @@
   function render() {
     const app = $('#app'), tb = $('#tabbar'), sh = $('#sheet');
     document.documentElement.setAttribute('data-d', String(DB.ls.get('design', 1)));
+    document.documentElement.setAttribute('data-lang', DB.ls.get('lang', 'bm'));
     S.uid = DB.auth.uid();
     if (kunci()) { S.gate = 'kod'; tb.hidden = true; sh.hidden = true; if (!$('#g-kod')) app.innerHTML = vGate(); return; }
     if (!S.uid || !DB.get('prof/' + S.uid)) { tb.hidden = true; sh.hidden = true; app.innerHTML = vGate(); return; }
@@ -612,7 +625,9 @@
     },
     /* doa */
     cat(el) { S.doaCat = el.dataset.c; S.open = ''; render(); },
-    nsub(el) { S.niatSub = el.dataset.c; render(); },
+    nsub(el) { S.niatSub = el.dataset.c; S.open = ''; render(); },
+    lang() { const l = DB.ls.get('lang', 'bm') === 'bm' ? 'en' : 'bm'; DB.ls.set('lang', l); document.documentElement.setAttribute('data-lang', l); },
+    tutupDoa() { S.open = ''; render(); window.scrollTo(0, 0); },
     open(el) { S.open = S.open === el.dataset.id ? '' : el.dataset.id; render(); },
     form(el) {
       const id = el.dataset.id || '', cad = el.dataset.cad || '';
@@ -663,7 +678,7 @@
       if (!isAdmin() || !confirm('Padam doa ni untuk semua orang?')) return;
       const id = el.dataset.id;
       if (SEED[id]) DB.put('lib/' + id, { hapus: 1, at: Date.now() }); else DB.del('lib/' + id);   // item terbina: tanda dipadam
-      S.open = ''; toast('Dipadam');
+      S.open = ''; if (S.sheet) closeSheet(); toast('Dipadam');
     },
     /* keluarga */
     fam(el) { S.fam = el.dataset.u; window.scrollTo(0, 0); render(); },
