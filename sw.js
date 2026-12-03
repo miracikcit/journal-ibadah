@@ -1,6 +1,6 @@
 /* Journal Ibadah: simpan app dalam phone supaya boleh dibuka tanpa internet. Rangkaian dulu, cache bila offline. */
-const V = '2026.12.01-1';
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=' + V, 'js/config.js?v=' + V, 'js/store.js?v=' + V, 'js/hijri.js?v=' + V, 'js/seed.js?v=' + V, 'js/app.js?v=' + V, 'data/ayat.json', 'icons/icon-180.png', 'icons/icon-192.png'];
+const V = '2026.12.03-1';
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=' + V, 'js/config.js?v=' + V, 'js/store.js?v=' + V, 'js/hijri.js?v=' + V, 'js/seed.js?v=' + V, 'js/app.js?v=' + V, 'data/ayat.json', 'data/zon.json', 'data/quran/67.json', 'data/img/hasan-husain.jpg', 'icons/icon-180.png', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open('ji-' + V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ji-') && k !== 'ji-' + V).map(k => caches.delete(k)))).then(() => self.clients.claim()));

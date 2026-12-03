@@ -3,5 +3,5 @@
    api kosong = mod tempatan (data dalam phone tu sahaja). */
 window.JI_CONFIG = {
   api: /^(localhost|127\.)/.test(location.hostname) ? '/api' : '',
-  version: '2026.12.01-1'
+  version: '2026.12.03-1'
 };

@@ -32,7 +32,7 @@
   const isAdmin = () => !!me().admin;
   const lib = id => DB.get('lib/' + id);
   const libAll = () => DB.list('lib/').sort((a, b) => (a.ord || 99) - (b.ord || 99) || String(a.t).localeCompare(String(b.t)));
-  const hasBacaan = it => !!(it && (it.ar || it.img || it.rumi || it.bm || it.en || (it.q && it.q.length)));
+  const hasBacaan = it => !!(it && (it.ar || it.img || it.rumi || it.bm || it.en || it.nota || it.surah || (it.q && it.q.length)));
   /* data mushaf: ayat terpilih (data/ayat.json) dan surah penuh (data/quran/<n>.json) */
   const Q = { ayat: null, surah: {} };
   function qText(it) {
@@ -54,6 +54,20 @@
     }
     return (Q.surah[k] = d);
   }
+  const qLoading = {};
+  function needSurah(k) { if (Q.surah[k] || qLoading[k]) return; qLoading[k] = 1; loadSurah(k).then(render).catch(() => {}).finally(() => { delete qLoading[k]; }); }
+  /* basmala pembukaan surah (selain Al-Fatihah dan At-Taubah): Arab, rumi, dan BM / EN bila terj */
+  function basmala(n, terj) {
+    const b = Q.ayat && Q.ayat['1:1']; if (!b || !n || n === 1 || n === 9) return '';
+    return `<div class="bis"><div class="arab">${esc(b.ar)}</div><div class="rumi">${esc(b.ru)}</div>` +
+      (terj ? `<div class="tx bm"><b>BM</b>${esc(b.bm)}</div><div class="tx en"><b>EN</b>${esc(b.en)}</div>` : '') + '</div>';
+  }
+  /* surah penuh dalam bacaan (cth Al-Mulk sebelum tidur) */
+  function surahBacaan(n) {
+    const d = Q.surah['s' + n]; if (!d) { needSurah('s' + n); return '<div class="sm">Memuatkan surah…</div>'; }
+    return basmala(n, true) + d.a.map(v => `<div class="sv"><div class="arab">${esc(v.ar)} <span class="aya">${v.no}</span></div><div class="rumi">${esc(v.ru)}</div>` +
+      `<div class="tx bm"><b>BM</b>${esc(v.bm)}</div><div class="tx en"><b>EN</b>${esc(v.en)}</div></div>`).join('');
+  }
   const rakItem = k => RAK.lazim.concat(RAK.sunat).find(x => x.k === k) || { k, t: '', s: '' };
   const tickDoc = () => DB.get('priv/' + S.uid + '/tick-' + today()) || { k: {} };
   const puasaDoc = () => DB.get('priv/' + S.uid + '/puasa') || { d: {} };
@@ -63,10 +77,42 @@
     return ((h % 12) || 12) + ':' + m + ' ' + suf;
   }
   function entryTitle(e) { if (e.t) return e.t; const it = e.id && lib(e.id); return it ? it.t : 'Amalan'; }
+  /* waktu solat ikut zon JAKIM (api.waktusolat.app). Sebulan disimpan dalam phone; zon dalam priv/<uid>/set. */
+  const MYT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const MYD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: 'numeric', day: 'numeric' });
+  const myNow = () => { const o = {}; MYD.formatToParts(new Date()).forEach(x => { o[x.type] = +x.value; }); return o; };   // {year, month, day} di Malaysia
+  const W = { busy: '', gagal: '', at: 0 };
+  const zonKu = () => (DB.get('priv/' + S.uid + '/set') || {}).zon || '';
+  function waktuHari() {
+    const z = zonKu(); if (!z) return null;
+    const now = myNow(), key = z + '-' + now.year + '-' + now.month, c = DB.ls.get('waktu', null);
+    if (!c || c.k !== key) { fetchWaktu(z, now, key); return null; }
+    const p = (c.p || []).find(x => x.day === now.day); if (!p) return null;
+    const t = sec => MYT.format(new Date(sec * 1000));
+    return { subuh: t(p.fajr), zohor: t(p.dhuhr), asar: t(p.asr), maghrib: t(p.maghrib), isyak: t(p.isha) };
+  }
+  function fetchWaktu(z, now, key) {
+    if (W.busy === key || (W.gagal === key && Date.now() - W.at < 120000)) return;
+    W.busy = key;
+    fetch('https://api.waktusolat.app/v2/solat/' + encodeURIComponent(z) + '?year=' + now.year + '&month=' + now.month)
+      .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(j => {
+        if (!Array.isArray(j.prayers) || !j.prayers.length) throw new Error('kosong');
+        DB.ls.set('waktu', { k: key, p: j.prayers.map(x => ({ day: x.day, fajr: x.fajr, dhuhr: x.dhuhr, asr: x.asr, maghrib: x.maghrib, isha: x.isha })) });
+      })
+      .then(() => { W.gagal = ''; }, () => { W.gagal = key; W.at = Date.now(); })
+      .finally(() => { W.busy = ''; render(); });
+  }
+  function zonNota() {
+    const z = zonKu(), r = (Q.zon || []).find(x => x[0] === z), w = z && waktuHari();
+    if (!z) return '<p class="sm">Waktu solat anggaran. <button class="lnk" data-act="zonPilih">Pilih zon JAKIM</button></p>';
+    if (!w && Q.zon && !r) return `<p class="sm">Zon ${esc(z)} dah tiada dalam senarai JAKIM terkini (zon mungkin bertukar). Waktu anggaran dipapar. <button class="lnk" data-act="zonPilih">Pilih semula</button></p>`;
+    return `<p class="sm">${w ? 'Waktu solat JAKIM' : W.gagal ? 'Waktu JAKIM tak dapat dimuat, guna anggaran' : 'Memuatkan waktu JAKIM…'} · ${esc(z)}${r ? ' ' + esc(r[2]) : ''} <button class="lnk" data-act="zonPilih">Tukar</button></p>`;
+  }
   function slotRows(uid, slot, fardu) {
-    const p = DB.get('prof/' + uid) || {};
+    const p = DB.get('prof/' + uid) || {}, w = fardu ? waktuHari() : null;
     let rows = (p.tl || []).filter(e => e.slot === slot).map((e, i) => Object.assign({ o: i }, e));
-    if (fardu) FARDU.filter(f => f[2] === slot).forEach(f => rows.push({ k: 'f-' + f[0], t: f[1], tm: f[3], fz: 1, o: -1 }));
+    if (fardu) FARDU.filter(f => f[2] === slot).forEach(f => rows.push({ k: 'f-' + f[0], t: f[1], tm: (w && w[f[0]]) || f[3], fz: 1, o: -1 }));
     return rows.sort((a, b) => (a.tm || '99') < (b.tm || '99') ? -1 : (a.tm || '99') > (b.tm || '99') ? 1 : a.o - b.o);
   }
   function setTl(fn) { const p = me(); p.tl = fn(p.tl || []); DB.put('prof/' + S.uid, p); }
@@ -123,6 +169,8 @@
   const srcTag = it => { const s = SRC[it.src] || SRC.umum; return s[0] ? `<span class="tag ${s[1]}">${s[0]}</span>` : ''; };
   function bacaan(it) {
     let h = '';
+    if (it.nota) h += `<div class="nota">${esc(it.nota)}</div>`;
+    if (it.surah) return h + surahBacaan(+it.surah) + (it.ref ? `<div class="sm">${esc(it.ref)}</div>` : '');
     const qt = qText(it), rumi = it.rumi || (qt && qt.ru), bm = it.bm || (qt && qt.bm), en = it.en || (qt && qt.en);
     if (qt) h += `<div class="arab">${qt.ar}</div>`;
     else if (it.ar) h += `<div class="arab">${esc(it.ar)}</div>`;
@@ -204,7 +252,7 @@
         ${isl ? `<span class="isl">${isl}</span>` : ''}
         <button class="glass" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button></div>
       <div class="box"><div class="row" style="min-height:0"><span class="lbl grow">Hari aku</span><button class="btn ghost" data-act="addCustom">+ Amalan</button></div>
-        <div class="tl">${tl}</div><p class="sm">Waktu solat masih anggaran; waktu ikut zon JAKIM akan disambung.</p></div>` + (() => {
+        <div class="tl">${tl}</div>${zonNota()}</div>` + (() => {
         const pos = (DB.get('priv/' + S.uid + '/haf') || {}).pos; if (!pos) return '';
         return `<div class="box"><span class="lbl">Sambung hafalan</span><div class="row" style="min-height:0"><span class="grow ttl">${esc(rakItem(pos.k).t)}, ayat ${pos.no}</span><button class="btn" data-act="hafOpen" data-k="${esc(pos.k)}">Sambung</button></div></div>`;
       })();
@@ -254,6 +302,7 @@
       ${field('f-src', 'Sumber', `<select id="f-src">${opts([['kongsi', 'Amalan dikongsi (social media)'], ['quran', 'Al-Quran'], ['hadis', 'Hadis'], ['umum', 'Tiada label']], e.src || 'kongsi')}</select>`)}
       ${field('f-ref', 'Rujukan (surah, ayat atau perawi)', `<input id="f-ref" value="${esc(e.ref || '')}">`)}
       <div class="field"><label>Gambar ayat Arab (screenshot, dipotong)</label><button class="btn ghost" data-act="pickImg" style="align-self:flex-start">${e.img ? 'Tukar gambar' : 'Pilih gambar'}</button><input type="file" id="f-file" accept="image/*" hidden><div id="f-prev">${e.img ? (/^i:/.test(e.img) ? `<img class="arimg" data-img="${esc(e.img.slice(2))}" alt="">` : `<img class="arimg" src="${esc(e.img)}" alt="">`) : ''}</div></div>
+      ${field('f-nota', 'Nota / cara amal', `<textarea id="f-nota">${esc(e.nota || '')}</textarea>`)}
       ${field('f-rumi', 'Rumi', `<textarea id="f-rumi">${esc(e.rumi || '')}</textarea>`)}
       ${field('f-bm', 'Maksud BM', `<textarea id="f-bm">${esc(e.bm || '')}</textarea>`)}
       ${field('f-en', 'Maksud EN', `<textarea id="f-en">${esc(e.en || '')}</textarea>`)}
@@ -405,7 +454,7 @@
     const x = rakItem(o.k), d = Q.surah[o.k], hd = DB.get('priv/' + S.uid + '/haf') || { s: {} }, st = hd.s[o.k] || '', pos = hd.pos && hd.pos.k === o.k ? hd.pos.no : 0;
     const top = head(x.t, x.s, '<button class="btn ghost" data-act="hafTutup">Tutup</button>');
     if (!d) return `<div class="in full">${top}<p class="empty">Memuatkan…</p></div>`;
-    const bis = d.n && d.n !== 1 && Q.ayat && Q.ayat['1:1'] ? `<div class="arab" style="text-align:center">${esc(Q.ayat['1:1'].ar)}</div>` : '';
+    const bis = basmala(d.n, S.terj);
     return `<div class="in full">${top}
       <div class="seg">${[['', 'Belum mula'], ['sedang', 'Sedang hafal'], ['hafal', 'Hafal']].map(v => `<button class="${v[0] === st ? 'on' : ''}" data-act="hafSet" data-k="${o.k}" data-v="${v[0]}">${v[1]}</button>`).join('')}</div>
       <div class="btns"><button class="btn ${S.sorok ? '' : 'ghost'}" data-act="sorok">${S.sorok ? 'Ayat disorok' : 'Sorok ayat'}</button><button class="btn ${S.terj ? '' : 'ghost'}" data-act="terj">Terjemahan</button><button class="btn ghost" data-act="ulang">Ulang ${S.ulang || 1}x</button></div>
@@ -415,8 +464,15 @@
         ${hid ? '' : `<div class="rumi">${esc(v.ru)}</div>`}${S.terj && !hid ? `<div class="tx bm"><b>BM</b>${esc(v.bm)}</div><div class="tx en"><b>EN</b>${esc(v.en)}</div>` : ''}</div>`; }).join('')}
       <p class="sm">Teks: Mushaf Uthmani (Kompleks Raja Fahd). BM: Abdullah Basmeih. EN: Saheeh International. Audio: Mishary Alafasy, perlukan internet.</p></div>`;
   }
+  function shZon() {
+    const z = zonKu(), by = {};
+    (Q.zon || []).forEach(x => (by[x[1]] = by[x[1]] || []).push(x));
+    return `<div class="in full">${head('Zon waktu solat', 'JAKIM · pilih kawasan kau', '<button class="btn ghost" data-act="tutup">Tutup</button>')}` +
+      (Q.zon ? Object.keys(by).map(n => `<div class="box"><span class="lbl">${esc(n)}</span>${by[n].map(x => `<button class="row" data-act="zonSet" data-z="${esc(x[0])}"><span class="grow"><span class="ttl">${esc(x[2])}</span><br><span class="sm">${esc(x[0])}</span></span><span class="ck ${x[0] === z ? 'on' : ''}">${x[0] === z ? '✓' : ''}</span></button>`).join('')}</div>`).join('')
+        : '<p class="empty">Senarai zon tak dapat dimuatkan.</p>') + '</div>';
+  }
   const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
-  const SH = { entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, profil: shProfil, form: doaForm, surah: shSurah };
+  const SH = { entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon };
   /* audio ayat demi ayat (everyayah.com, Alafasy) */
   const AU = new Audio(); let auLeft = 0;
   const p3 = n => String(n).padStart(3, '0');
@@ -426,6 +482,25 @@
   function openSheet(name, o) { S.sheet = { name, o: o || {} }; S.sheetDirty = true; render(); }
   function closeSheet() { if (S.main) stopAudio(); S.sheet = null; S.photo = ''; render(); }
 
+  /* set permulaan (pentadbir sahaja): semua masa pentadbir pertama mendaftar; bila app dikemaskini, item baru (v > versi tersimpan) ditambah,
+     item sedia ada hanya diisi medan yang tiada (suntingan Mira tak ditimpa, item yang Mira padam tak kembali) */
+  function seedUp() {
+    if (S.seedOk || !isAdmin()) return;
+    const SV = window.JI_SEEDV || 1;
+    S.seedOk = true;
+    const sd = DB.get('priv/' + S.uid + '/seed'), sv = sd ? sd.v || 1 : (DB.list('lib/').length ? 1 : 0);   // 0 = pentadbir baru: masukkan semua
+    if (sv >= SV) return;
+    (window.JI_SEED || []).forEach(x => {
+      const cur = lib(x.id), o = Object.assign({}, x); delete o.id; delete o.v;
+      if (!cur) { if ((x.v || 1) > sv) DB.put('lib/' + x.id, o); return; }
+      const add = {}, ada = hasBacaan(cur);   // bacaan yang Mira dah isi tak diganti dengan surah / ayat
+      Object.keys(o).forEach(k => { if (!(k in cur) && !(ada && (k === 'surah' || k === 'q'))) add[k] = o[k]; });
+      if (!ada && cur.src === 'umum' && o.src && o.src !== 'umum' && (o.q || o.surah)) add.src = o.src;
+      if (Object.keys(add).length) DB.merge('lib/' + x.id, add);
+    });
+    DB.put('priv/' + S.uid + '/seed', { v: SV });
+  }
+
   /* ---------- render ---------- */
   const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal };
   function render() {
@@ -434,6 +509,7 @@
     S.uid = DB.auth.uid();
     if (!S.uid || !DB.get('prof/' + S.uid)) { tb.hidden = true; sh.hidden = true; app.innerHTML = vGate(); return; }
     tb.hidden = false;
+    seedUp();
     tb.innerHTML = TABS.map(t => `<button class="${t[0] === S.tab ? 'on' : ''}" data-act="tab" data-t="${t[0]}" aria-label="${t[1]}"><svg class="ic"><use href="#i-${t[0]}"/></svg><b>${t[1]}</b></button>`).join('');
     app.innerHTML = VIEWS[S.tab]();
     if (S.sheet) {
@@ -473,7 +549,6 @@
       let r;
       try { r = await DB.auth.daftar(uidNew(), pin, { name, jawi: val('pf-jawi') || jawi(name), rel: val('pf-rel'), bio: val('pf-bio'), photo: S.photo || '' }); } catch (e) { return toast(e.message); }
       S.uid = DB.auth.uid(); S.photo = ''; S.jawiManual = false; S.tab = 'home'; render();
-      if (r.admin && !DB.list('lib/').length) (window.JI_SEED || []).forEach(x => { const o = Object.assign({}, x); delete o.id; DB.put('lib/' + x.id, o); });   // set permulaan, sekali sahaja oleh pentadbir
       toast(r.admin ? 'Selamat datang. Kau pentadbir app ni.' : 'Selamat datang');
     },
     profil() { S.photo = ''; openSheet('profil'); },
@@ -483,10 +558,12 @@
       if (S.photo) up.photo = S.photo;
       DB.merge('prof/' + S.uid, up); closeSheet(); toast('Profil disimpan');
     },
-    keluar() { DB.auth.keluar(); S.uid = ''; S.sheet = null; S.gate = 'pilih'; render(); },
+    keluar() { DB.auth.keluar(); S.uid = ''; S.seedOk = false; S.sheet = null; S.gate = 'pilih'; render(); },
     pickPhoto() { $('#pf-file').click(); },
     pickImg() { $('#f-file').click(); },
     /* garis masa */
+    zonPilih() { openSheet('zon'); },
+    zonSet(el) { DB.merge('priv/' + S.uid + '/set', { zon: el.dataset.z }); W.gagal = ''; closeSheet(); toast('Zon ' + el.dataset.z + ' dipilih'); },
     tick(el) { const d = tickDoc(), k = el.dataset.k; if (d.k[k]) delete d.k[k]; else d.k[k] = 1; DB.put('priv/' + S.uid + '/tick-' + today(), d); },
     puasaHari() { const on = !!puasaDoc().d[today()]; setPuasa(today(), on ? '' : puasaJenis(today())); toast(on ? 'Tanda puasa dibuang' : 'Ditanda berpuasa hari ini'); },
     entry(el) { openSheet('entry', { k: el.dataset.k }); },
@@ -535,7 +612,7 @@
         S.formImg = 'i:' + iid;
       }
       const adm = isAdmin(), old = (S.sheet.o.item) || {};
-      const it = Object.assign({}, old, { t, cat: val('f-cat'), sub: val('f-sub'), slot: val('f-slot'), src: val('f-src'), ref: val('f-ref'), rumi: val('f-rumi'), bm: val('f-bm'), en: val('f-en'), img: S.formImg || '' });
+      const it = Object.assign({}, old, { t, cat: val('f-cat'), sub: val('f-sub'), slot: val('f-slot'), src: val('f-src'), ref: val('f-ref'), rumi: val('f-rumi'), bm: val('f-bm'), en: val('f-en'), nota: val('f-nota'), img: S.formImg || '' });
       delete it._p; delete it._id;
       if (it.cat !== 'Niat') delete it.sub;
       if (adm) {
@@ -634,6 +711,16 @@
 
   /* ---------- mula ---------- */
   fetch('data/ayat.json').then(r => r.json()).then(j => { Q.ayat = j; render(); }).catch(() => {});
+  /* senarai zon: terkini dari API (disimpan seminggu), sandaran data/zon.json */
+  (function zonLoad() {
+    const c = DB.ls.get('zon', null);
+    if (c && Array.isArray(c.z) && c.z.length) Q.zon = c.z;
+    if (c && Date.now() - c.at < 7 * 864e5) return;
+    fetch('https://api.waktusolat.app/zones').then(r => { if (!r.ok) throw new Error('zon'); return r.json(); })
+      .then(j => { const z = j.filter(x => x && x.jakimCode).map(x => [x.jakimCode, x.negeri || '', x.daerah || '']); if (!z.length) throw new Error('kosong'); Q.zon = z; DB.ls.set('zon', { at: Date.now(), z }); render(); })
+      .catch(() => { if (!Q.zon) fetch('data/zon.json').then(r => r.json()).then(j => { Q.zon = j; render(); }).catch(() => {}); });
+  })();
+  window.addEventListener('online', () => { W.gagal = ''; render(); });
   if (DB.auth.hasKod()) S.gate = 'pilih';
   DB.on(render);
   render();
