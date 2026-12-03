@@ -161,6 +161,17 @@
       img.src = url;
     });
   }
+  /* alamat sync berkunci dengan kod keluarga (config.js apiEnc = base64 salt16 | iv12 | ciphertext) */
+  async function bukaApi(kod) {
+    try {
+      const b = Uint8Array.from(atob(window.JI_CONFIG.apiEnc), c => c.charCodeAt(0)), te = new TextEncoder();
+      const base = await crypto.subtle.importKey('raw', te.encode('ji-api|' + kod), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b.slice(0, 16), iterations: 300000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      const url = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, key, b.slice(28)));
+      return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || /^http:\/\/\[::1\]:\d+\/api$/.test(url) ? url : '';
+    } catch (e) { return ''; }
+  }
+  const kunci = () => !DB.remote && !!window.JI_CONFIG.apiEnc;   // sync keluarga dah hidup tapi phone ni belum buka kunci
   let toastT = 0;
   function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
 
@@ -191,9 +202,9 @@
   function vGate() {
     const profs = DB.list('prof/');
     const top = '<div class="hero"><span class="lbl">Jurnal ibadah keluarga</span><span class="bk">Journal<br>Ibadah</span><span class="rule"></span></div>'
-      + (DB.remote ? '' : '<p class="sm" style="text-align:center">Mod cuba: data disimpan dalam phone ni sahaja dan akan bermula semula bila sync keluarga dihidupkan.</p>');
+      + (DB.remote || kunci() ? '' : '<p class="sm" style="text-align:center">Mod cuba: data disimpan dalam phone ni sahaja dan akan bermula semula bila sync keluarga dihidupkan.</p>');
     if (S.gate === 'kod') {
-      const baru = !DB.remote && !DB.get('meta/kod');
+      const baru = !DB.remote && !kunci() && !DB.get('meta/kod');
       return top + `<div class="box gate">${field('g-kod', 'Kod keluarga', '<input id="g-kod" autocomplete="off" autocapitalize="characters">')}
         <p class="sm">${baru ? 'Kau orang pertama. Tetapkan satu kod yang akan dikongsi dengan keluarga.' : 'Masukkan kod yang dikongsi dalam keluarga.'}</p>
         <button class="btn wide" data-act="gKod">Teruskan</button></div>`;
@@ -507,6 +518,7 @@
     const app = $('#app'), tb = $('#tabbar'), sh = $('#sheet');
     document.documentElement.setAttribute('data-d', String(DB.ls.get('design', 1)));
     S.uid = DB.auth.uid();
+    if (kunci()) { S.gate = 'kod'; tb.hidden = true; sh.hidden = true; if (!$('#g-kod')) app.innerHTML = vGate(); return; }
     if (!S.uid || !DB.get('prof/' + S.uid)) { tb.hidden = true; sh.hidden = true; app.innerHTML = vGate(); return; }
     tb.hidden = false;
     seedUp();
@@ -532,6 +544,14 @@
     /* pintu masuk */
     async gKod() {
       const k = val('g-kod').toUpperCase(); if (k.length < 4) return toast('Kod sekurang-kurangnya 4 aksara');
+      if (kunci()) {
+        if (S.buka) return; S.buka = true; toast('Menyemak kod…');
+        const url = await bukaApi(k); S.buka = false;
+        if (!url) return toast('Kod salah');
+        try { localStorage.setItem('ji-api', url); localStorage.setItem('ji-api-e', window.JI_CONFIG.apiEnc); sessionStorage.setItem('ji-kod', k); } catch (e) { return toast('Simpanan phone disekat'); }
+        location.reload(); return;
+      }
+      if (window.JI_CONFIG.apiEnc && !(await bukaApi(k))) return toast('Kod salah');   // kod mesti sama dengan kunci alamat (elak Sheet baru didaftar dengan kod lain)
       try { await DB.auth.kod(k); } catch (e) { return toast(e.message); }
       S.gate = DB.list('prof/').length ? 'pilih' : 'daftar'; render();
     },
@@ -724,5 +744,10 @@
   if (DB.auth.hasKod()) S.gate = 'pilih';
   DB.on(render);
   render();
+  (function sambungKod() {   // kod yang ditaip sebelum muat semula (buka kunci alamat sync)
+    let k = ''; try { k = sessionStorage.getItem('ji-kod') || ''; sessionStorage.removeItem('ji-kod'); } catch (e) {}
+    const i = $('#g-kod'); if (!k || !DB.remote || DB.auth.hasKod() || !i) return;
+    i.value = k; A.gKod().catch(() => {});
+  })();
   if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

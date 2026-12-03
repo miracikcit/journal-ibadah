@@ -1,3 +1,4 @@
+/** @OnlyCurrentDoc */  // skrip hanya boleh buka Sheet ini, bukan Sheet lain dalam akaun Mira
 /* Journal Ibadah: backend dalam Google Sheet "JOURNAL IBADAH DATA".
    Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.
    Tab DATA: p | u | del | j1..jN (JSON dipecah 45,000 aksara satu sel). Tab AUTH: uid | pin | admin. Tab IMG: id | u | b1..bN.
@@ -5,7 +6,7 @@
 const CH = 45000;
 const HEX = /^[0-9a-f]{64}$/, IDR = /^[a-z0-9]{6,24}$/;
 
-function doGet() { return out({ ok: true, msg: 'Journal Ibadah aktif' }); }
+function doGet() { return out({ ok: true, msg: 'Journal Ibadah aktif', sheet: !!SpreadsheetApp.getActiveSpreadsheet() }); }   // sheet: true = Sheet boleh dibuka dari web app
 function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, error: 'format' }); }

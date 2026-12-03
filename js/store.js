@@ -51,7 +51,8 @@
       j.docs.forEach(x => { if (!pend.has(x.p)) { if (x.d == null) delete cache[x.p]; else cache[x.p] = x.d; } since = Math.max(since, x.u); });
       if (j.docs.length) { save(); emit(); }
     } catch (e) {
-      if (e.res && (e.res.auth || e.res.pinSalah)) { cred = { kod: e.res.auth ? '' : cred.kod, uid: '', pin: '' }; ls.set('cred', cred); wipe(); save(); emit(); }
+      // 'Belum ada keluarga' = Sheet baru, orang pertama sedang isi borang daftar: jangan buang kod
+      if (e.res && (e.res.auth || e.res.pinSalah) && e.res.error !== 'Belum ada keluarga') { cred = { kod: e.res.auth ? '' : cred.kod, uid: '', pin: '' }; ls.set('cred', cred); wipe(); save(); emit(); }
     } finally { busy = false; }
   }
   function queue(p, d) {
