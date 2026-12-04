@@ -240,3 +240,12 @@ html[data-lang=en] .tx .lg .l-en{background:var(--sky);color:var(--paper)}
 .hero .bk{font-size:clamp(24px,7vw,31px)}
 .hero .jnama{text-shadow:0 0 10px #10172e,0 0 14px #a96b34}
 .hero .salam{margin-top:16px;padding-bottom:4px}
+/* butang Pasang App (js/pasang.js) */
+.pasang{position:fixed;left:10px;right:10px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:15;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:18px;background:linear-gradient(135deg,#18244b,#2b3566);color:#fff8e9;border:1px solid #ffd79288;box-shadow:0 10px 30px #0006;max-width:520px;margin:0 auto}
+.pasang img{width:40px;height:40px;border-radius:10px;flex:none}
+.pasang .pt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.35}
+.pasang .pt>b{font-size:14px;color:#ffd792}
+.pasang .pt svg{vertical-align:-2px}
+.pasang .pb{flex:none;background:linear-gradient(145deg,#f3d58a,#c99a3a);color:#10172e;font-weight:800;font-size:13px;border-radius:20px;padding:10px 14px}
+.pasang .px{flex:none;width:32px;height:32px;border-radius:50%;color:#fff8e9aa;font-size:15px}
+body:has(.pasang) #app{padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}
