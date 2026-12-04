@@ -1,4 +1,4 @@
-/* Tarikh Hijri (kiraan Umm al-Qura, anggaran; tarikh rasmi ikut pengumuman Malaysia) dan hari penting. */
+/* Tarikh Hijri (kiraan Umm al-Qura dianjak sehari ikut takwim JAKIM, anggaran; tarikh rasmi ikut pengumuman Malaysia) dan hari penting. */
 window.JIH = (function () {
   const HM = ['Muharram', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jamadilawal', 'Jamadilakhir', 'Rejab', 'Syaaban', 'Ramadan', 'Syawal', 'Zulkaedah', 'Zulhijjah'];
   const MM = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
@@ -8,7 +8,7 @@ window.JIH = (function () {
   function hij(d) {
     if (!fmt) return null;
     const o = {};
-    fmt.formatToParts(d).forEach(p => { if (p.type !== 'literal') o[p.type] = parseInt(p.value, 10); });
+    fmt.formatToParts(new Date(d.getTime() - 864e5)).forEach(p => { if (p.type !== 'literal') o[p.type] = parseInt(p.value, 10); });
     return o.day && o.month ? { d: o.day, m: o.month, y: o.year } : null;
   }
   /* bulan-hari -> [nama, amalan / ringkasan] */
@@ -43,12 +43,50 @@ window.JIH = (function () {
     for (let k = 1; k < 400 && out.length < n; k++) {
       const t = new Date(from.getFullYear(), from.getMonth(), from.getDate() + k), h = hij(t);
       if (!h) break;
-      const e = ev(h) || (h.d === 13 ? ['Hari putih (13 hingga 15 ' + HM[h.m - 1] + ')', 'Sunat berpuasa tiga hari setiap bulan.'] : null);
+      const e = ev(h) || ((h.d === 13 && !haram(h)) || (h.m === 12 && h.d === 14) ? ['Hari putih (' + h.d + ' hingga 15 ' + HM[h.m - 1] + ')', 'Sunat berpuasa tiga hari setiap bulan.'] : null);
       if (e) out.push({ date: t, h, nama: e[0], nota: e[1], lagi: k });
+    }
+    return out;
+  }
+  /* Senarai utama dipisahkan daripada cadangan puasa berulang di Home. */
+  const UTAMA = {
+    '1-1': 'Awal Muharram', '1-10': 'Asyura', '3-12': 'Maulidur Rasul',
+    '7-1': 'Awal Rejab', '7-27': 'Israk Mikraj', '8-15': 'Nisfu Syaaban',
+    '9-1': 'Awal Ramadhan', '9-17': 'Nuzul Quran', '9-21': 'Lailatul Qadar (10 Malam Akhir)',
+    '10-1': 'Hari Raya Aidilfitri', '10-2': 'Puasa Enam Syawal',
+    '12-9': 'Hari Arafah', '12-10': 'Hari Raya Aidiladha', '12-11': 'Hari Tasyrik'
+  };
+  function hariPenting(from) {
+    const shift = k => new Date(from.getFullYear(), from.getMonth(), from.getDate() + k);
+    const seen = new Set(), out = [];
+    for (let k = -29; k < 400 && seen.size < Object.keys(UTAMA).length; k++) {
+      const date = shift(k), h = hij(date);
+      if (!h) break;
+      const key = h.m + '-' + h.d, nama = UTAMA[key];
+      if (!nama || seen.has(key)) continue;
+      let akhir = null, mula = date, offset = k, label = String(h.d);
+      if (key === '9-21') {
+        // Malam Hijri bermula petang sebelum tarikh siangnya.
+        mula = shift(k - 1); offset--;
+        let last = k;
+        while (last < k + 10 && hij(shift(last + 1))?.m === 9) last++;
+        akhir = shift(last);
+        label += '–' + hij(akhir).d;
+      } else if (key === '10-2') {
+        // Enam hari terawal dipaparkan sebagai contoh.
+        akhir = shift(k + 5);
+        label += '–7';
+      } else if (key === '12-11') {
+        akhir = shift(k + 2);
+        label += '–13';
+      }
+      if ((akhir || date) < shift(0)) continue;
+      seen.add(key);
+      out.push({ nama, date: mula, akhir, hijri: label + ' ' + HM[h.m - 1] + ' ' + h.y + 'H', lagi: Math.max(0, offset) });
     }
     return out;
   }
   const fmtH = h => (h ? h.d + ' ' + HM[h.m - 1] + ' ' + h.y : '');
   const fmtM = d => DD[d.getDay()] + ', ' + d.getDate() + ' ' + MM[d.getMonth()] + ' ' + d.getFullYear();
-  return { HM, MM, DD, hij, ev, haram, putih, sunat, akanDatang, fmtH, fmtM };
+  return { HM, MM, DD, hij, ev, haram, putih, sunat, akanDatang, hariPenting, fmtH, fmtM };
 })();

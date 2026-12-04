@@ -1,25 +1,19 @@
-/* Journal Ibadah. Tiga design: 1 Malam Emas (asal), 2 Gading, 3 Mauve. Ditukar dengan data-d pada <html>. */
+/* Journal Ibadah · Malam Emas Hidup */
 :root{
-  --bg:#0E1017; --paper:#171A24; --ink:#F1ECE0; --mute:#9C9DA8; --line:#2A2E3B;
-  --pine:#D9BE82; --pine-soft:#2B2718; --on-pine:#171A24;
-  --brass:#D9BE82; --brass-soft:#2B2718;
-  --rose:#E3A7A0; --rose-soft:#33211F; --sky:#A9C4D6; --sky-soft:#1B2632;
-  --display:"Cormorant Garamond",Georgia,serif; --body:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --arab:"Amiri","Geeza Pro","Traditional Arabic",serif;
-  --dsize:1; --asize:1; color-scheme:dark;
+  color-scheme:dark;
+  --bg:#10172e; --paper:#1a2442; --ink:#fff3de; --mute:#bdc7e5; --line:#a68b5966;
+  --pine:#ffd792; --pine-soft:#222d4d; --on-pine:#10172e;
+  --brass:#ffd792; --brass-soft:#262c46; --grey:#343744;
+  --rose:#f0aaa8; --rose-soft:#422d46; --sky:#b4f1e3; --sky-soft:#203b42;
+  --display:"Instrument Serif",Georgia,serif; --body:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --arab:"Amiri","Geeza Pro","Traditional Arabic",serif;
+  --dsize:1; --asize:1;
 }
-:root[data-d="2"]{
-  --bg:#F3EFE8; --paper:#FFFDF9; --ink:#1F2A24; --mute:#6F746C; --line:#E2DBCF;
-  --pine:#1F4B3A; --pine-soft:#E3EBE4; --on-pine:#FFFDF9;
-  --brass:#8C6B2A; --brass-soft:#F1E7D0;
-  --rose:#A2503F; --rose-soft:#F4E1DB; --sky:#2F6B7A; --sky-soft:#DCEBEE;
-  --display:"Fraunces",Georgia,serif; --dsize:.86; color-scheme:light;
-}
-:root[data-d="3"]{
-  --bg:#F5F0F3; --paper:#FFFFFF; --ink:#2B2230; --mute:#776C7C; --line:#E6DCE4;
-  --pine:#6A4C6E; --pine-soft:#EFE4EF; --on-pine:#FFFFFF;
-  --brass:#9A7340; --brass-soft:#F3EADB;
-  --rose:#A84E66; --rose-soft:#F7E1E7; --sky:#4A7A66; --sky-soft:#E0EEE7;
-  --display:"Playfair Display",Georgia,serif; --dsize:.84; color-scheme:light;
+:root[data-mode="cerah"]{
+  color-scheme:light;
+  --bg:#fffbf2; --paper:#fffdf8; --ink:#172442; --mute:#505b73; --line:#97754266;
+  --pine:#755018; --pine-soft:#f4ead6; --on-pine:#fffdf8;
+  --brass:#755018; --brass-soft:#f7e9ce; --grey:#e9e7e3;
+  --rose:#9d3c48; --rose-soft:#f8e4e3; --sky:#23534e; --sky-soft:#dbece8;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -35,18 +29,18 @@ svg.ic{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;strok
 .ph-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ph-head .t{font-family:var(--display);font-weight:500;font-size:calc(32px*var(--dsize));line-height:1}
 .ph-head .s{font-size:11.5px;color:var(--mute)}
-.mode{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);color:var(--pine);display:flex;align-items:center;justify-content:center;flex:none}
+.mode{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);color:var(--pine);display:flex;align-items:center;justify-content:center;flex:none}
 .mode svg{width:16px;height:16px}
 .who{width:32px;height:32px;border-radius:50%;background:var(--pine-soft);color:var(--pine);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex:none;overflow:hidden}
 .who img,.av img{width:100%;height:100%;object-fit:cover}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--pine);outline-offset:2px}
 
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:var(--paper);border-top:1px solid var(--line);padding:0 max(4px,env(safe-area-inset-right,0px)) max(4px,calc(env(safe-area-inset-bottom,0px) - 18px)) max(4px,env(safe-area-inset-left,0px))}
-.tabbar button{flex:1;max-width:66px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:8.5px;font-weight:700;letter-spacing:.04em;color:var(--mute);padding:8px 0 4px;min-height:48px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding:0 max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
+.tabbar button{flex:1;max-width:66px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--mute);padding:8px 0 4px;min-height:48px}
 .tabbar svg{width:22px;height:22px}
-.tabbar button b{display:none;white-space:nowrap}
+.tabbar button b{white-space:nowrap}
 .tabbar button.on{color:var(--pine)}
-.tabbar button.on b{display:block}
+.tabbar button.on svg{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--pine) 55%,transparent))}
 
 .box{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:13px;display:flex;flex-direction:column;gap:9px}
 .sm{font-size:12.5px;color:var(--mute)}
@@ -102,23 +96,30 @@ html[data-lang=en] .tx .lg .l-en{background:var(--sky);color:var(--paper)}
 .num{font-variant-numeric:tabular-nums}
 .empty{color:var(--mute);font-size:13.5px;text-align:center;padding:18px 8px}
 
-/* muka depan */
-.cover{position:relative;display:flex;flex-direction:column;gap:12px;margin:calc(-14px - env(safe-area-inset-top,0px)) -14px 0;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 16px}
-.hero{display:flex;flex-direction:column;gap:10px}
-.hero .idn{display:flex;align-items:center;gap:12px}
-.hero .nm2{display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0}
-.hero .bk{font-family:var(--display);font-weight:500;font-size:calc(34px*var(--dsize));line-height:1.02;letter-spacing:-.01em}
-.hero .lbl{font-size:8.5px;letter-spacing:.18em;color:var(--brass);margin-top:4px}
-.hero .jnama{font-family:var(--arab);direction:rtl;font-size:38px;line-height:1.4;flex:none;max-width:40%;overflow-wrap:anywhere;
-  background:linear-gradient(100deg,var(--brass),color-mix(in srgb,var(--brass) 45%,#fff) 50%,var(--brass));-webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 0 10px color-mix(in srgb,var(--brass) 45%,transparent))}
-.hero .av.pf{width:66px;height:66px}
-.hero .salam{font-family:var(--arab);direction:rtl;text-align:center;font-size:18px;line-height:1.6;color:var(--brass);padding:6px 0;border-block:1px solid color-mix(in srgb,var(--brass) 32%,transparent)}
-/* Malam Emas: latar biru malam + kad tarikh kaca emas */
-:root:not([data-d="2"]):not([data-d="3"]) .cover{background:linear-gradient(180deg,#0e1630 75%,var(--bg))}
-:root:not([data-d="2"]):not([data-d="3"]) .cover .day{--on-pine:var(--ink);background:linear-gradient(160deg,color-mix(in srgb,var(--brass) 18%,transparent),rgba(255,255,255,.05));color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 40%,transparent)}
-:root:not([data-d="2"]):not([data-d="3"]) .cover .day .h{color:var(--brass)}
-:root:not([data-d="2"]):not([data-d="3"]) .cover .day .tog.on::after{background:#0e1630}
+/* Jalur langit kekal dalam kedua-dua mod. */
+.sky{--langit:linear-gradient(160deg,#18244b 12%,#505080 66%,#b77470);position:relative;isolation:isolate;overflow:hidden;background:var(--langit);color:#fff8e9;padding:16px}
+[data-sky="zohor"] .sky{--langit:linear-gradient(150deg,#15365c,#486e9a 64%,#b98f58)}
+[data-sky="asar"] .sky{--langit:linear-gradient(150deg,#23315d,#76566d 70%,#b4754f)}
+[data-sky="maghrib"] .sky{--langit:linear-gradient(150deg,#171f43,#673f64 65%,#ad5860)}
+[data-sky="isyak"] .sky{--langit:linear-gradient(150deg,#111a36,#293665 78%,#554570)}
+.skyart{position:absolute;z-index:-1;inset:0 0 0 auto;width:62%;height:100%;pointer-events:none;opacity:.65}
+.sky-head,.hero{padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.sky-head{margin:calc(-14px - env(safe-area-inset-top,0px)) -14px 0}
+.sky-head .ph-head .t{font-size:39px;text-shadow:0 2px 10px #10172e}
+.sky-head .ph-head .s{color:#fff0da;margin-bottom:3px}
+.sky .mode,.sky .btn.ghost{color:#fff8e9;border-color:#ffd79288;background:#10172e66}
+.mode{width:40px;height:40px}
+.cover{display:flex;flex-direction:column;gap:12px}
+.hero{margin:calc(-14px - env(safe-area-inset-top,0px)) -14px 0}
+.hero .idn{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px}
+.hero .bk{text-align:center;font-family:var(--display);font-size:clamp(26px,8vw,34px);line-height:1;text-shadow:0 2px 10px #10172e}
+.hero .jnama{font:700 27px/1.25 var(--arab);direction:rtl;max-width:85px;overflow-wrap:anywhere;color:#ffd792;text-shadow:0 0 12px #a96b34}
+.hero .av.pf{width:42px;height:42px;background:#1a2442;color:#ffd792}
+.hero .salam{display:flex;align-items:center;gap:10px;direction:rtl;text-align:center;margin-top:12px;font:21px/1.4 var(--arab);color:#fff0da}
+.hero .salam::before,.hero .salam::after{content:"";height:1px;background:#ffd792aa;flex:1;min-width:10px}
+.cover .day{--on-pine:var(--brass);background:linear-gradient(125deg,var(--pine-soft),var(--paper));color:var(--ink);border:1px solid var(--line);box-shadow:inset 0 1px 0 #eac58633}
+.cover .day .h{color:var(--brass);font-size:36px}
+.cover .day .tog.on::after{background:var(--bg)}
 .av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:var(--pine-soft);color:var(--pine);overflow:hidden}
 .av.pf{width:58px;height:58px;border:1.5px solid var(--brass)}
 .av.big{width:84px;height:84px;font-size:11px;border:1px dashed var(--line);background:transparent;color:var(--mute);align-self:center}
@@ -211,4 +212,31 @@ html[data-lang=en] .tx .lg .l-en{background:var(--sky);color:var(--paper)}
 .sv{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
 .sv:last-of-type{border-bottom:0}
 .lnk{background:none;border:0;padding:10px 6px;margin:-10px -6px;font:inherit;font-weight:600;color:var(--brass);text-decoration:underline;cursor:pointer}
-@media(max-width:360px){.hero .bk{font-size:calc(27px*var(--dsize))}.hero .jnama{font-size:28px;max-width:32%}.hero .av.pf{width:52px;height:52px}.hero .idn{gap:9px}}
+
+/* Lagi, rekod peribadi dan panduan solat */
+.lagi-grid,.week{display:grid;gap:8px}
+.lagi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lagi-grid button{display:grid;justify-items:center;align-content:center;gap:4px;min-height:66px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-size:11px;text-align:center}
+.lagi-grid button.on{color:var(--pine);border-color:var(--pine)}
+.lagi-grid svg{width:24px;height:24px}
+.week{grid-template-columns:repeat(7,minmax(0,1fr))}
+.week span{text-align:center;border-radius:10px;border:1px solid var(--line);padding:5px 0;font-size:11px;color:var(--mute)}
+.week span.on{background:var(--pine-soft);color:var(--pine);border-color:var(--pine)}
+.sunat-list{display:grid;gap:4px}
+.sunat-list .ck{margin-right:4px}
+.musafir-form{display:grid;gap:9px}
+.musafir-form input,.musafir-form select{appearance:auto;border:1px solid var(--line);border-radius:9px;padding:8px;min-width:0;min-height:42px}
+.musafir-log{overflow-wrap:anywhere}
+.qada-btn{min-width:44px;min-height:44px;padding:6px;font-size:18px}
+.qada-btn:disabled{opacity:.4;cursor:default}
+.panduan-note{background:var(--grey);border-radius:10px;padding:10px;font-size:13px}
+.panduan-steps{margin:0;padding-left:22px}
+.panduan-steps li + li{margin-top:6px}
+.panduan-ref{color:var(--brass);min-height:44px;display:flex;align-items:center}
+.box h3{font:700 15px/1.4 var(--body)}
+.solat-menu button{min-height:44px}
+/* header Home: bulan jangan tindih tajuk + nama Jawi (5 Dis 2026) */
+.hero .skyart{opacity:.28;width:48%}
+.hero .bk{font-size:clamp(24px,7vw,31px)}
+.hero .jnama{text-shadow:0 0 10px #10172e,0 0 14px #a96b34}
+.hero .salam{margin-top:16px;padding-bottom:4px}

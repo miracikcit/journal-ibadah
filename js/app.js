@@ -4,6 +4,7 @@
   const DB = window.JIDB, H = window.JIH;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tajuk = s => String(s || '').replace(/(^|[^\p{L}\p{N}'’])['’]?\p{L}/gu, c => c.toUpperCase());
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const pd = s => { const a = s.split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); };
   const today = () => ymd(new Date());
@@ -21,14 +22,19 @@
   const KUMP = ['Solat', 'Surah Dan Ayat', 'Zikir Harian', 'Rezeki Dan Hajat', 'Rumah, Anak Dan Kesihatan', 'Ramadhan Dan Puasa', 'Lain-lain'];
   const SRC = { quran: ['Al-Quran', 'q'], hadis: ['Hadis', 'h'], kongsi: ['Amalan dikongsi', 'a'], umum: ['', ''] };
   const ZSETS = ['Lepas solat', 'Pagi', 'Petang', 'Sebelum tidur', 'Bebas'];
-  const TABS = [['home', 'Home'], ['fam', 'Keluarga'], ['amal', 'Amalan'], ['doa', 'Doa'], ['zikir', 'Zikir'], ['haf', 'Hafalan'], ['puasa', 'Puasa'], ['cal', 'Hari Penting']];
+  const TABS = [['home', 'Home'], ['doa', 'Doa'], ['amal', 'Amalan'], ['zikir', 'Zikir'], ['haf', 'Hafalan'], ['puasa', 'Puasa'], ['solat', 'Solat'], ['cal', 'Hari Penting'], ['fam', 'Keluarga']];
+  const UTAMA = 5;
+  const sistemGelap = matchMedia('(prefers-color-scheme: dark)');
+  const mode = () => DB.ls.get('mode', sistemGelap.matches ? 'gelap' : 'cerah');
+  const tabBtn = ([id, nama]) => `<button class="${id === S.tab ? 'on' : ''}" data-act="tab" data-t="${id}" aria-label="${nama}" ${id === S.tab ? 'aria-current="page"' : ''}><svg class="ic"><use href="#i-${id}"/></svg><b>${nama}</b></button>`;
+  const skyArt = '<svg class="skyart" viewBox="0 0 230 115" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M159 15a28 28 0 1 0 24 39 28 28 0 0 1-24-39Z" fill="#ffd792"/><path d="M106 28v12m-6-6h12m88 0v14m-7-7h14m-36 30v9m-4-4h8" stroke="#ffe5ae"/><path d="M31 105q94-51 199-20M59 115q80-40 171-20" stroke="#ffd792" opacity=".35" fill="none"/></svg>';
   const SURAH = { 1: 'Al-Fatihah', 18: 'Al-Kahfi', 32: 'As-Sajdah', 36: 'Yasin', 56: 'Al-Waqi\'ah', 67: 'Al-Mulk', 93: 'Ad-Dhuha', 94: 'Asy-Syarh', 95: 'At-Tin', 96: 'Al-\'Alaq', 97: 'Al-Qadr', 98: 'Al-Bayyinah', 99: 'Az-Zalzalah', 100: 'Al-\'Adiyat', 101: 'Al-Qari\'ah', 102: 'At-Takathur', 103: 'Al-\'Asr', 104: 'Al-Humazah', 105: 'Al-Fil', 106: 'Quraisy', 107: 'Al-Ma\'un', 108: 'Al-Kauthar', 109: 'Al-Kafirun', 110: 'An-Nasr', 111: 'Al-Masad', 112: 'Al-Ikhlas', 113: 'Al-Falaq', 114: 'An-Nas' };
   const RAK = {
     lazim: [1].concat(Array.from({ length: 22 }, (_, i) => 93 + i)).map(n => ({ k: 's' + n, t: SURAH[n], s: 'Surah ' + n })),
     sunat: [{ k: 's67', t: 'Al-Mulk', s: 'Sebelum tidur' }, { k: 's18', t: 'Al-Kahfi', s: 'Hari Jumaat' }, { k: 's32', t: 'As-Sajdah', s: 'Sebelum tidur' }, { k: 's56', t: 'Al-Waqi\'ah', s: 'Surah 56' }, { k: 's36', t: 'Yasin', s: 'Surah 36' }, { k: 'a2-255', t: 'Ayat Kursi', s: 'Al-Baqarah 255' }, { k: 'a2-285', t: 'Dua ayat akhir Al-Baqarah', s: 'Al-Baqarah 285 hingga 286' }]
   };
 
-  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, hpView: 'senarai', hm: null, fam: '', sheet: null };
+  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, solatView: 'jejak', panduan: '', hm: null, fam: '', sheet: null };
 
   /* ---------- pembantu data ---------- */
   const me = () => DB.get('prof/' + S.uid) || {};
@@ -93,7 +99,7 @@
     const a = t.split(':'), h = +a[0], m = a[1], suf = h < 12 ? 'pg' : h < 14 ? 'tgh' : h < 19 ? 'ptg' : 'mlm';
     return ((h % 12) || 12) + ':' + m + ' ' + suf;
   }
-  function entryTitle(e) { if (e.t) return e.t; const it = e.id && lib(e.id); return it ? it.t : 'Amalan'; }
+  function entryTitle(e) { if (e.t) return tajuk(e.t); const it = e.id && lib(e.id); return it ? tajuk(it.t) : 'Amalan'; }
   /* waktu solat ikut zon JAKIM (api.waktusolat.app). Sebulan disimpan dalam phone; zon dalam priv/<uid>/set. */
   const MYT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const MYD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -107,6 +113,11 @@
     const p = (c.p || []).find(x => x.day === now.day); if (!p) return null;
     const t = sec => MYT.format(new Date(sec * 1000));
     return { subuh: t(p.fajr), zohor: t(p.dhuhr), asar: t(p.asr), maghrib: t(p.maghrib), isyak: t(p.isha) };
+  }
+  function skyNow() {
+    const w = waktuHari() || {}, now = MYT.format(new Date());
+    const waktu = FARDU.filter(([k, , , anggaran]) => now >= (w[k] || anggaran));
+    return waktu.at(-1)?.[0] || 'isyak';
   }
   function fetchWaktu(z, now, key) {
     if (W.busy === key || (W.gagal === key && Date.now() - W.at < 120000)) return;
@@ -210,7 +221,8 @@
     return h;
   }
   const head = (t, s, right) => `<div class="ph-head"><div>${s ? `<div class="s">${esc(s)}</div>` : ''}<div class="t">${esc(t)}</div></div>${right || ''}</div>`;
-  const modeBtn = () => '<button class="mode" data-act="design" aria-label="Tukar design"><svg class="ic"><use href="#i-mode"/></svg></button>';
+  const modeBtn = () => `<button class="mode" data-act="mode" aria-label="Tukar ke mod ${mode() === 'gelap' ? 'cerah' : 'gelap'}"><svg class="ic"><use href="#i-mode"/></svg></button>`;
+  const skyHead = (t, s, right = modeBtn()) => `<header class="sky sky-head">${skyArt}${head(t, s, right)}</header>`;
   const opts = (arr, cur) => arr.map(o => { const v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
   const field = (id, label, inner) => `<div class="field"><label for="${id}">${label}</label>${inner}</div>`;
 
@@ -273,9 +285,8 @@
     });
     /* cover "Malam emas padat" (option C, Mira pilih 3 Dis 2026): gambar kiri, tajuk tengah, nama Jawi kanan; salam Jawi antara dua garis emas; kad tarikh kaca emas */
     return `<div class="cover">
-      <div class="ph-head" style="justify-content:flex-end">${modeBtn()}<button class="who" data-act="profil" aria-label="Profil">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(String(p.name || '?').slice(0, 1))}</button></div>
-      <div class="hero"><div class="idn">${avatar(p, 'pf')}<div class="nm2"><span class="bk">Journal Ibadah</span><span class="lbl">Jurnal ibadah keluarga</span></div><span class="jnama">${esc(p.jawi || p.name || '')}</span></div>
-        <span class="salam">السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ</span></div>
+      <div class="hero sky">${skyArt}<div class="idn"><button data-act="profil" aria-label="Profil">${avatar(p, 'pf')}</button><span class="bk">Journal Ibadah</span><span class="jnama">${esc(p.jawi || p.name || '')}</span>${modeBtn()}</div>
+        <span class="salam"><span>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ</span></span></div>
       <div class="day"><span class="l">${H.fmtM(now)}</span><span class="h">${esc(H.fmtH(h))}</span>
         ${isl ? `<span class="isl">${isl}</span>` : ''}
         <button class="glass" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button></div></div>
@@ -293,7 +304,7 @@
     SLOT_AMALAN.forEach(sk => {
       const its = all.filter(i => i.slot === sk);
       tl += `<div class="tr sl"><span class="tm"></span><span class="ln"></span><span class="ttl">${slotName(sk)}</span><span></span></div>`;
-      tl += its.map(i => `<div class="tr ${mine.has(i._id) ? 'dn' : ''}"><span class="tm"></span><span class="ln"></span><button class="ttl nm" data-act="lihat" data-id="${esc(i._id)}">${esc(i.t)}</button>` +
+      tl += its.map(i => `<div class="tr ${mine.has(i._id) ? 'dn' : ''}"><span class="tm"></span><span class="ln"></span><button class="ttl nm" data-act="lihat" data-id="${esc(i._id)}">${esc(tajuk(i.t))}</button>` +
         (mine.has(i._id) ? '<span class="add on">✓</span>' : `<button class="add" data-act="addLib" data-id="${esc(i._id)}" aria-label="Tambah ke garis masa">+</button>`) + '</div>').join('') ||
         '<div class="tr"><span class="tm"></span><span class="ln"></span><span class="sm">Belum ada cadangan</span><span></span></div>';
     });
@@ -303,9 +314,9 @@
       const isi = amal.filter(x => kumpOf(x) === k); if (!isi.length) return '';
       const on = S.kump === k;
       return `<button class="row kp ${on ? 'on' : ''}" data-act="kump" data-c="${esc(k)}" aria-expanded="${on}"><span class="grow ttl">${esc(k)}</span><span class="sm num">${isi.length}</span><span class="kv">${on ? '▾' : '›'}</span></button>` +
-        (on ? isi.map(i => `<button class="row anak" data-act="lihat" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`).join('') : '');
+        (on ? isi.map(i => `<button class="row anak" data-act="lihat" data-id="${esc(i._id)}"><span class="grow ttl">${esc(tajuk(i.t))}</span>${srcTag(i)}</button>`).join('') : '');
     }).join('')}</div>` : '';
-    return head('Amalan', 'Amalan dan cadangan ikut waktu') + senarai + `<span class="lbl" style="padding:0 4px">Cadangan ikut waktu</span><div class="box"><div class="tl">${tl}</div></div>`;
+    return skyHead('Amalan', 'Amalan dan cadangan ikut waktu') + senarai + `<span class="lbl" style="padding:0 4px">Cadangan ikut waktu</span><div class="box"><div class="tl">${tl}</div></div>`;
   }
 
   /* ---------- Doa (termasuk Niat dan peti lulus) ---------- */
@@ -315,26 +326,28 @@
     let list = libAll().filter(i => !i.zikir && i.cat !== 'Amalan' && (S.doaCat === 'Semua' ? i.cat !== 'Niat' : i.cat === S.doaCat));
     if (S.doaCat === 'Niat') list = list.filter(i => (i.sub || NIAT_SUB[0]) === S.niatSub);
     const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
-        <span class="ttl">${esc(c.t)}</span><span class="sm">Dari ${esc((DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${bacaan(c)}
+        <span class="ttl">${esc(tajuk(c.t))}</span><span class="sm">Dari ${esc((DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${bacaan(c)}
         <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div></div>`).join('')}</div>` : '';
     const mineCad = !adm ? cad.filter(c => c.by === S.uid) : [];
     const lama = adm && !DB.ls.get('lamaTutup', 0) ? DB.lama() : [];
     const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
-        <p class="sm" style="overflow-wrap:anywhere">Doa yang kau tambah sebelum sync keluarga hidup: ${lama.slice(0, 5).map(i => esc(i.t)).join(', ')}${lama.length > 5 ? ', …' : ''}</p>
+        <p class="sm" style="overflow-wrap:anywhere">Doa yang kau tambah sebelum sync keluarga hidup: ${lama.slice(0, 5).map(i => esc(tajuk(i.t))).join(', ')}${lama.length > 5 ? ', …' : ''}</p>
         <div class="btns"><button class="btn" data-act="lamaMasuk">Bawa masuk ${lama.length} doa</button><button class="btn ghost" data-act="lamaTutup">Abaikan</button></div></div>` : '';
     if (S.doaCat === 'Semua') list = list.slice().sort((a, b) => DOA_CATS.indexOf(a.cat) - DOA_CATS.indexOf(b.cat));   // sort stabil: susunan dalam kategori kekal
     const tajukKump = (i, n) => S.doaCat === 'Semua' && (!n || list[n - 1].cat !== i.cat) ? `<span class="lbl kc">${esc(i.cat || 'Lain-lain')}</span>` : '';
     const buka = !!S.open && list.some(i => i._id === S.open);
     const kanan = buka ? '<button class="btn ghost" data-act="tutupDoa">‹ Kembali</button>'
       : `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`;
-    return `<div class="${buka ? 'lekat' : ''}">` + head('Doa', '', kanan) + '</div>' + lamaBox + inbox +
+    const atas = buka ? '<div class="lekat">' + head('Doa', '', kanan) + '</div>' :
+      skyHead('Doa', 'Doa harian dan niat', '<div class="btns">' + kanan + modeBtn() + '</div>');
+    return atas + lamaBox + inbox +
       (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '') +
       `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
       (S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
-          <button class="row" style="min-height:0" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>${bacaan(i)}
+          <button class="row" style="min-height:0" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(tajuk(i.t))}</span>${srcTag(i)}</button>${bacaan(i)}
           <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div></div>`
-        : `<button class="row" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(i.t)}</span>${srcTag(i)}</button>`)).join('')}</div>`
+        : `<button class="row" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(tajuk(i.t))}</span>${srcTag(i)}</button>`)).join('')}</div>`
         : '<p class="empty">Belum ada dalam kategori ni.</p>');
   }
   function doaForm(o) {
@@ -359,14 +372,14 @@
   /* ---------- Keluarga ---------- */
   function vFam() {
     const profs = DB.list('prof/'), hy = (H.hij(new Date()) || {}).y;
-    const pn = p => (p.hy === hy ? p.puasaN || 0 : 0);
+    const pn = p => (p.hy === hy ? Number(p.puasaN) || 0 : 0);
     if (S.fam) {
       const p = DB.get('prof/' + S.fam); if (!p) { S.fam = ''; return vFam(); }
       let tl = '';
       SLOTS.forEach(sl => {
         const rows = slotRows(S.fam, sl[0], false); if (!rows.length) return;
         tl += `<div class="tr sl"><span class="tm"></span><span class="ln"></span><span class="ttl">${sl[1]}</span><span></span></div>` +
-          rows.map(r => `<button class="tr" data-act="famEntry" data-k="${esc(r.k)}"><span class="tm">${fmtTm(r.tm)}</span><span class="ln"></span><span class="ttl nm">${esc(entryTitle(r))}</span><span class="go">›</span></button>`).join('');
+          rows.map(r => `<button class="tr" data-act="famEntry" data-k="${esc(r.k)}"><span class="tm">${esc(fmtTm(r.tm))}</span><span class="ln"></span><span class="ttl nm">${esc(entryTitle(r))}</span><span class="go">›</span></button>`).join('');
       });
       return head(p.name, p.rel || '', '<button class="btn ghost" data-act="famBack">‹ Semua</button>') +
         `<div class="box"><div class="row" style="min-height:0">${avatar(p, 'pf')}<span class="grow"><span class="ttl">${esc(p.name)}</span><br><span class="sm">${esc(p.bio || '')}</span></span></div>
@@ -375,8 +388,8 @@
           ${isAdmin() && S.fam !== S.uid ? `<button class="btn ghost" style="align-self:flex-start" data-act="pinReset" data-u="${esc(S.fam)}">Set semula PIN</button>` : ''}</div>
         <div class="box"><span class="lbl">Hari ${esc(p.name)}</span>${tl ? `<div class="tl">${tl}</div>` : '<p class="sm">Belum ada amalan dalam garis masa.</p>'}</div>`;
     }
-    return head('Keluarga', profs.length + ' ahli berdaftar') + `<div class="box">${profs.map(p => `<button class="row" data-act="fam" data-u="${esc(p._id)}">${avatar(p)}
-      <span class="grow"><span class="ttl">${esc(p.name)}${p._id === S.uid ? ' (aku)' : ''}</span><br><span class="sm">${(p.tl || []).length} amalan${p.rel ? ' · ' + esc(p.rel) : ''}</span></span>
+    return skyHead('Keluarga', profs.length + ' ahli berdaftar') + `<div class="box">${profs.map(p => `<button class="row" data-act="fam" data-u="${esc(p._id)}">${avatar(p)}
+      <span class="grow"><span class="ttl">${esc(p.name)}${p._id === S.uid ? ' (aku)' : ''}</span><br><span class="sm">${Array.isArray(p.tl) ? p.tl.length : 0} amalan${p.rel ? ' · ' + esc(p.rel) : ''}</span></span>
       <span class="fs"><span class="sm num">${pn(p)} hari puasa</span>${p.puasaHari === today() ? '<span class="tag r">Puasa hari ini</span>' : ''}</span></button>`).join('')}</div>` +
       (window.JI_CONFIG.api ? '' : '<p class="sm">Mod tempatan: profil keluarga lain akan muncul lepas app disambung ke Sheet.</p>');
   }
@@ -386,15 +399,15 @@
     const its = libAll().filter(i => i.zikir === S.zset), cnt = DB.ls.get('tasbih-' + today(), {});
     if (S.zi >= its.length) S.zi = 0;
     const it = its[S.zi], n = it ? cnt[it._id] || 0 : 0, tgt = it ? it.n || 33 : 33, pct = Math.min(100, Math.round(n / tgt * 100));
-    return head('Zikir & Tasbih') + `<div class="menu">${ZSETS.map(z => `<button class="${z === S.zset ? 'on' : ''}" data-act="zset" data-c="${z}">${z}</button>`).join('')}</div>` +
+    return skyHead('Zikir & Tasbih') + `<div class="menu">${ZSETS.map(z => `<button class="${z === S.zset ? 'on' : ''}" data-act="zset" data-c="${z}">${z}</button>`).join('')}</div>` +
       (it ? `<button class="box tasbih" data-act="kira" data-id="${esc(it._id)}" aria-label="Kira satu">
-          ${it.ar ? `<div class="arab" style="text-align:center">${esc(it.ar)}</div>` : ''}<div class="rumi">${esc(it.rumi || it.t)}</div>
+          ${it.ar ? `<div class="arab" style="text-align:center">${esc(it.ar)}</div>` : ''}<div class="rumi">${esc(it.rumi || tajuk(it.t))}</div>
           <div class="ring" style="background:conic-gradient(var(--pine) ${pct}%,var(--line) 0)"><div><span class="c num">${n}</span><span class="sm num">daripada ${tgt}</span></div></div>
           <span class="sm">Tekan mana-mana dalam kotak ni untuk kira</span></button>
         ${terjBox(it.bm, it.en)}
         ${it.nota ? `<div class="nota">${esc(it.nota)}</div>` : ''}${it.ref ? `<div class="sm">${esc(it.ref)}</div>` : ''}
         <div class="btns"><button class="btn ghost" data-act="reset" data-id="${esc(it._id)}">Ulang dari 0</button></div>
-        <div class="box">${its.map((x, i) => `<button class="row" data-act="zi" data-i="${i}"><span class="grow ttl" ${i === S.zi ? 'style="color:var(--pine)"' : ''}>${esc(x.t)}</span><span class="sm num">${cnt[x._id] || 0} / ${x.n || 33}</span></button>`).join('')}</div>`
+        <div class="box">${its.map((x, i) => `<button class="row" data-act="zi" data-i="${i}"><span class="grow ttl" ${i === S.zi ? 'style="color:var(--pine)"' : ''}>${esc(tajuk(x.t))}</span><span class="sm num">${cnt[x._id] || 0} / ${x.n || 33}</span></button>`).join('')}</div>`
         : '<p class="empty">Belum ada zikir dalam set ni.</p>');
   }
 
@@ -404,8 +417,8 @@
     const hafal = all.filter(x => st[x.k] === 'hafal').length;
     const tag = k => st[k] === 'hafal' ? '<span class="tag q">Hafal</span>' : st[k] === 'sedang' ? '<span class="tag a">Sedang hafal</span>' : '<span class="tag r">Belum mula</span>';
     const body = S.rak === 'harian' ? `<div class="box">${ZSETS.map(z => `<button class="row" data-act="keZikir" data-c="${z}"><span class="grow ttl">Zikir ${z.toLowerCase()}</span><span class="go">›</span></button>`).join('')}</div>`
-      : `<div class="box">${RAK[S.rak].map(x => `<button class="row" data-act="hafOpen" data-k="${x.k}"><span class="grow"><span class="ttl">${esc(x.t)}</span><br><span class="sm">${esc(x.s)}</span></span>${tag(x.k)}</button>`).join('')}</div>`;
-    return head('Hafalan', hafal + ' daripada ' + all.length + ' hafal') +
+      : `<div class="box">${RAK[S.rak].map(x => `<button class="row" data-act="hafOpen" data-k="${x.k}"><span class="grow"><span class="ttl">${esc(tajuk(x.t))}</span><br><span class="sm">${esc(x.s)}</span></span>${tag(x.k)}</button>`).join('')}</div>`;
+    return skyHead('Hafalan', hafal + ' daripada ' + all.length + ' hafal') +
       `<div class="seg">${[['lazim', 'Surah lazim'], ['sunat', 'Surah sunat'], ['harian', 'Harian']].map(r => `<button class="${r[0] === S.rak ? 'on' : ''}" data-act="rak" data-c="${r[0]}">${r[1]}</button>`).join('')}</div>` + body;
   }
 
@@ -421,7 +434,7 @@
     }
     const hy = (h || {}).y, pec = {};
     Object.keys(doc.d).forEach(k => { if ((H.hij(pd(k)) || {}).y === hy) pec[doc.d[k]] = (pec[doc.d[k]] || 0) + 1; });
-    return head('Puasa', 'Tahun ' + (hy || '') + 'H · peribadi') +
+    return skyHead('Puasa', 'Tahun ' + (hy || '') + 'H · peribadi') +
       `<div class="day"><span class="two"><span><span class="l">Hari ini</span><span class="h">${esc(H.fmtH(h))}</span></span><span style="text-align:right"><span class="l">Tahun ini</span><span class="h num">${puasaCount(doc)} hari</span></span></span>
         <button class="glass" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button></div>
       <div class="box"><div class="row" style="min-height:0"><button class="btn ghost" data-act="pm" data-n="-1" aria-label="Bulan sebelum">‹</button><span class="lbl grow" style="text-align:center">${H.MM[mo]} ${y}</span><button class="btn ghost" data-act="pm" data-n="1" aria-label="Bulan selepas">›</button></div>
@@ -429,32 +442,99 @@
       <div class="box"><span class="lbl">Pecahan (kau sahaja nampak)</span>${Object.keys(pec).length ? Object.keys(pec).sort().map(j => `<div class="row"><span class="grow ttl">${esc(j)}</span><span class="sm num">${pec[j]}</span></div>`).join('') : '<p class="sm">Belum ada puasa ditanda tahun ni.</p>'}</div>`;
   }
 
+  /* ---------- Solat (rekod di bawah priv/<uid>/) ---------- */
+  const SUNAT = [
+    ['subuh', 'Qabliyah Subuh'], ['dhuha', 'Dhuha'], ['q-zohor', 'Qabliyah Zohor'],
+    ['b-zohor', "Ba'diyah Zohor"], ['b-maghrib', "Ba'diyah Maghrib"], ['b-isyak', "Ba'diyah Isyak"],
+    ['tahajjud', 'Tahajjud'], ['witir', 'Witir'], ['masjid', 'Tahiyyatul Masjid'], ['isyraq', 'Isyraq'],
+    ['awwabin', 'Awwabin'], ['hajat', 'Hajat'], ['taubat', 'Taubat'], ['istikharah', 'Istikharah']
+  ];
+  const MUSAFIR = ['Qasar', 'Jamak Taqdim', "Jamak Ta'khir", 'Jamak Qasar'];
+  const waktuMusafir = jenis => jenis === 'Qasar' ? ['Zohor', 'Asar', 'Isyak'] : ['Zohor + Asar', 'Maghrib + Isyak'];
+  const priv = k => 'priv/' + S.uid + '/' + k;
+  const sunatDoc = d => DB.get(priv('sunat-' + d)) || {};
+  const qadaDoc = () => DB.get(priv('qada')) || {};
+  const musafirDoc = () => DB.get(priv('musafir')) || {};
+
+  function sunatHari() {
+    const now = new Date(), ticks = sunatDoc(ymd(now));
+    const minggu = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
+      const siap = Object.values(sunatDoc(ymd(d))).some(Boolean);
+      return `<span class="${siap ? 'on' : ''}" aria-label="${H.fmtM(d)}, ${siap ? 'ada tanda' : 'tiada tanda'}">${H.DD[d.getDay()].slice(0, 3)}<br>${siap ? '✓' : '·'}</span>`;
+    }).join('');
+    return `<div class="row"><h3 class="grow">Solat Sunat Hari Ini</h3><span class="tag a">${SUNAT.filter(([k]) => ticks[k]).length} / ${SUNAT.length}</span></div>
+      <div class="week" aria-label="Jejak solat sunat 7 hari">${minggu}</div>
+      <div class="sunat-list">${SUNAT.map(([k, n]) => `<button class="row" data-act="sunatTick" data-k="${k}" aria-pressed="${!!ticks[k]}"><span class="ck ${ticks[k] ? 'on' : ''}" aria-hidden="true">${ticks[k] ? '✓' : ''}</span><span class="ttl">${esc(tajuk(n))}</span></button>`).join('')}</div>`;
+  }
+
+  function musafirLog() {
+    const catatan = Object.entries(musafirDoc()).sort(([, a], [, b]) => b.tarikh.localeCompare(a.tarikh) || b.at - a.at);
+    return catatan.map(([id, x]) => `<div class="row"><span class="grow"><span class="ttl">${esc(x.jenis)} · ${esc(x.waktu)}</span><br>
+      <span class="sm">${H.fmtM(pd(x.tarikh))}${x.tempat ? ' · ' + esc(x.tempat) : ''}</span></span>
+      <button class="btn warn" data-act="musafirPadam" data-id="${esc(id)}">Padam</button></div>`).join('') || '<p class="sm">Belum ada catatan.</p>';
+  }
+
+  function qadaRows() {
+    const q = qadaDoc(), jumlah = FARDU.reduce((n, [k]) => n + (q[k] || 0), 0);
+    return `<div class="row"><h3 class="grow">Solat Qada / Ganti</h3><span class="tag a">Baki <b id="qada-jumlah">${jumlah}</b></span></div>
+      ${FARDU.map(([k, n]) => `<div class="row"><span class="grow ttl">${n}</span>
+        <button class="btn ghost qada-btn" data-act="qada" data-k="${k}" data-n="-1" aria-label="Tolak satu baki ${n}" ${q[k] ? '' : 'disabled'}>−</button>
+        <b class="num" data-baki="${k}">${q[k] || 0}</b>
+        <button class="btn ghost qada-btn" data-act="qada" data-k="${k}" data-n="1" aria-label="Tambah satu baki ${n}">+</button></div>`).join('')}`;
+  }
+
+  function vSolat() {
+    const data = window.JI_SOLAT, item = data.items.find(x => x.id === S.panduan);
+    if (item) {
+      const t = tajuk('Solat Sunat ' + item.nama);
+      return `<div class="lekat">${head(t, 'Panduan ringkas · Mazhab Syafie', '<button class="btn ghost" data-act="panduanKembali">‹ Kembali</button>')}</div>
+        <div class="box"><h3>Waktu Dan Rakaat</h3><p>${esc(item.waktu || 'Menunggu semakan sumber.')}</p><p>${esc(item.rakaat || 'Menunggu semakan sumber.')}</p></div>
+        <div class="box"><h3>Niat Dalam Hati</h3><p>${esc(item.niat || 'Menunggu semakan sumber.')}</p><p class="panduan-note">Lafaz Arab + rumi: menunggu sumber</p></div>
+        <div class="box"><h3>Cara Solat</h3>${item.langkah ? `<ol class="panduan-steps">${item.langkah.map(n => `<li>${esc(n)}</li>`).join('')}</ol>` : '<p class="sm">Menunggu semakan sumber.</p>'}</div>
+        <div class="box"><h3>Surah Dicadangkan</h3><p>${esc(item.surah || 'Menunggu semakan sumber.')}</p></div>
+        <div class="box"><h3>Nota</h3><p>${esc(item.nota || 'Menunggu semakan sumber.')}</p>
+          ${item.ref ? `<a class="panduan-ref" href="${esc(item.ref)}" target="_blank" rel="noopener">Rujukan rasmi</a>` : ''}</div>`;
+    }
+    const menu = `<div class="menu solat-menu" aria-label="Paparan Solat">${[['jejak', 'Jejak'], ['panduan', 'Panduan Solat Sunat']].map(([id, nama]) => `<button class="${id === S.solatView ? 'on' : ''}" aria-pressed="${id === S.solatView}" data-act="solatView" data-k="${id}">${nama}</button>`).join('')}</div>`;
+    const buka = S.solatView === 'panduan';
+    const body = buka ? data.kumpulan.map(k => `<section class="box"><h3>${k}</h3>${data.items.filter(x => x.kumpulan === k).map(x =>
+      `<button class="row" data-act="panduanOpen" data-id="${x.id}"><span class="grow ttl">${esc(tajuk('Solat Sunat ' + x.nama))}</span><span class="go">›</span></button>`).join('')}</section>`).join('') :
+      `<section class="box" id="sunat-hari">${sunatHari()}</section>
+      <section class="box"><h3>Solat Musafir</h3><form id="musafir" class="musafir-form">
+        ${field('m-jenis', 'Jenis catatan', `<select id="m-jenis">${opts(MUSAFIR)}</select>`)}
+        ${field('m-waktu', 'Solat', `<select id="m-waktu">${opts(waktuMusafir(MUSAFIR[0]))}</select>`)}
+        ${field('m-tarikh', 'Tarikh', `<input id="m-tarikh" type="date" value="${today()}" required>`)}
+        ${field('m-tempat', 'Nota tempat (pilihan)', '<input id="m-tempat" maxlength="160" placeholder="Contoh: Ipoh">')}
+        <button class="btn wide" type="submit">Tambah Catatan</button>
+      </form><div id="musafir-log" class="musafir-log" aria-live="polite">${musafirLog()}</div></section>
+      <section class="box" id="qada">${qadaRows()}</section>`;
+    return skyHead('Solat', 'Jejak peribadi dan panduan') + menu + body;
+  }
+
   /* ---------- Hari Penting ---------- */
   function vCal() {
     const now = new Date();
-    let body;
-    if (S.hpView === 'senarai') {
-      const ls = H.akanDatang(now, 14);
-      body = `<div class="box"><span class="lbl">Akan datang</span>${ls.map(x => `<div class="row"><span class="grow"><span class="ttl">${esc(x.nama)}</span><br><span class="sm">${esc(x.nota)}</span></span>
-        <span class="hp"><b>${x.h.d} ${H.HM[x.h.m - 1]}</b>${x.date.getDate()} ${H.MM[x.date.getMonth()].slice(0, 3)} ${x.date.getFullYear()}</span></div>`).join('') || '<p class="sm">Tarikh Hijri tak dapat dikira dalam browser ni.</p>'}</div>`;
-    } else {
-      const m = S.hm || new Date(now.getFullYear(), now.getMonth(), 1), y = m.getFullYear(), mo = m.getMonth(), n = new Date(y, mo + 1, 0).getDate();
-      let g = ['A', 'I', 'S', 'R', 'K', 'J', 'S'].map(w => `<div class="wd">${w}</div>`).join('');
-      for (let i = 0; i < m.getDay(); i++) g += '<div></div>';
-      for (let d = 1; d <= n; d++) {
-        const dt = new Date(y, mo, d), hh = H.hij(dt), wd = dt.getDay(); let c = 'd';
-        if (H.haram(hh)) c += ' hr'; else if (H.ev(hh)) c += ' bs'; else if (wd === 1 || wd === 4) c += ' ps';
-        if (H.putih(hh)) c += ' pu';
-        if (ymd(dt) === today()) c += ' now';
-        g += `<div class="${c}"><b>${d}</b><small>${hh ? hh.d : ''}</small></div>`;
-      }
-      const f = H.hij(m), l = H.hij(new Date(y, mo, n));
-      body = `<div class="box"><div class="row" style="min-height:0"><button class="btn ghost" data-act="hm" data-n="-1" aria-label="Bulan sebelum">‹</button><span class="grow" style="text-align:center"><span class="ttl">${H.MM[mo]} ${y}</span><br><span class="sm">${f ? H.HM[f.m - 1] + (f.m !== l.m ? ' / ' + H.HM[l.m - 1] : '') + ' ' + l.y : ''}</span></span><button class="btn ghost" data-act="hm" data-n="1" aria-label="Bulan selepas">›</button></div>
-        <div class="cal">${g}</div><div class="legend"><span><i class="k-ps"></i>Sunat puasa Isnin / Khamis</span><span><i class="k-pu"></i>Hari putih</span><span><i class="k-bs"></i>Hari kebesaran</span><span><i class="k-hr"></i>Haram puasa</span></div></div>`;
+    const upcoming = H.hariPenting(now);
+    const senarai = `<section class="box"><h3>Akan Datang</h3><p class="sm">Anggaran, ikut pengumuman rasmi</p>
+      ${upcoming.map(x => `<div class="row akan-datang"><span class="grow"><span class="ttl">${esc(x.nama)}</span><br>
+        <span class="sm">${H.fmtM(x.date)}${x.akhir ? ' hingga ' + H.fmtM(x.akhir) : ''}</span><br><span class="sm">${esc(x.hijri)}</span></span>
+        <span class="tag a">${x.lagi ? 'dalam ' + x.lagi + ' hari' : x.akhir && x.date < pd(today()) ? 'Sedang berlangsung' : 'Hari ini'}</span></div>`).join('') || '<p class="sm">Tarikh Hijri tak dapat dikira dalam pelayar ini.</p>'}
+      <p class="sm">Malam ke-21 bermula selepas Maghrib. Tarikh Puasa Enam menunjukkan enam hari terawal sebagai pilihan.</p></section>`;
+    const m = S.hm || new Date(now.getFullYear(), now.getMonth(), 1), y = m.getFullYear(), mo = m.getMonth(), n = new Date(y, mo + 1, 0).getDate();
+    let g = ['A', 'I', 'S', 'R', 'K', 'J', 'S'].map(w => `<div class="wd">${w}</div>`).join('');
+    for (let i = 0; i < m.getDay(); i++) g += '<div></div>';
+    for (let d = 1; d <= n; d++) {
+      const dt = new Date(y, mo, d), hh = H.hij(dt), wd = dt.getDay(); let c = 'd';
+      if (H.haram(hh)) c += ' hr'; else if (H.ev(hh)) c += ' bs'; else if (wd === 1 || wd === 4) c += ' ps';
+      if (H.putih(hh)) c += ' pu';
+      if (ymd(dt) === today()) c += ' now';
+      g += `<div class="${c}"><b>${d}</b><small>${hh ? hh.d : ''}</small></div>`;
     }
-    return head('Hari Penting', 'Tarikh Hijri dan Masihi') +
-      `<div class="seg">${[['senarai', 'Senarai'], ['bulan', 'Bulan']].map(v => `<button class="${v[0] === S.hpView ? 'on' : ''}" data-act="hpv" data-c="${v[0]}">${v[1]}</button>`).join('')}</div>` + body +
-      '<p class="sm">Tarikh Hijri dikira, jadi boleh lari sehari. Tarikh rasmi ikut pengumuman Malaysia.</p>';
+    const f = H.hij(m), l = H.hij(new Date(y, mo, n));
+    const kalendar = `<div class="box"><div class="row" style="min-height:0"><button class="btn ghost" data-act="hm" data-n="-1" aria-label="Bulan sebelum">‹</button><span class="grow" style="text-align:center"><span class="ttl">${H.MM[mo]} ${y}</span><br><span class="sm">${f ? H.HM[f.m - 1] + (f.m !== l.m ? ' / ' + H.HM[l.m - 1] : '') + ' ' + l.y : ''}</span></span><button class="btn ghost" data-act="hm" data-n="1" aria-label="Bulan selepas">›</button></div>
+      <div class="cal">${g}</div><div class="legend"><span><i class="k-ps"></i>Sunat puasa Isnin / Khamis</span><span><i class="k-pu"></i>Hari putih</span><span><i class="k-bs"></i>Hari kebesaran</span><span><i class="k-hr"></i>Haram puasa</span></div></div>`;
+    return skyHead('Hari Penting', 'Kalendar Masihi dan Hijri') + senarai + kalendar;
   }
 
   /* ---------- helaian ---------- */
@@ -468,12 +548,12 @@
   }
   function shLihat(o) {
     const it = lib(o.id); if (!it) return '';
-    return `<div class="in">${head(it.t, it.cat || '', srcTag(it))}${hasBacaan(it) || it.src === 'quran' ? `<div class="box">${bacaan(it)}</div>` : '<p class="sm">Amalan ni tiada bacaan khusus.</p>'}
+    return `<div class="in">${head(tajuk(it.t), it.cat || '', srcTag(it))}${hasBacaan(it) || it.src === 'quran' ? `<div class="box">${bacaan(it)}</div>` : '<p class="sm">Amalan ni tiada bacaan khusus.</p>'}
       <button class="btn wide" data-act="addLib" data-id="${esc(o.id)}">+ Dashboard aku</button>${isAdmin() ? `<div class="btns"><button class="btn ghost" data-act="form" data-id="${esc(o.id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(o.id)}">Padam</button></div>` : ''}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
   }
   function shAdd(o) {
     const it = o.id ? lib(o.id) : null;
-    return `<div class="in">${head(it ? it.t : 'Amalan sendiri', 'Masuk garis masa aku')}
+    return `<div class="in">${head(it ? tajuk(it.t) : 'Amalan sendiri', 'Masuk garis masa aku')}
       ${it ? '' : field('a-t', 'Nama amalan', '<input id="a-t" autocomplete="off">')}
       ${field('a-slot', 'Waktu', `<select id="a-slot">${opts(SLOT_AMALAN.map(s => [s, slotName(s)]), (it && it.slot) || 'pagi')}</select>`)}
       ${field('a-tm', 'Jam (pilihan)', '<input id="a-tm" type="time">')}
@@ -485,7 +565,7 @@
     const i = Math.min(o.i, rows.length - 1), e = rows[i], it = lib(e.id), tk = tickDoc().k;
     return `<div class="in full">${head(slotName(o.slot), 'Bacaan ' + (i + 1) + ' daripada ' + rows.length, '<button class="btn ghost" data-act="tutup">Tutup</button>')}
       <div class="bar"><i style="width:${Math.round((i + 1) / rows.length * 100)}%"></i></div>
-      <div class="box"><div class="row" style="min-height:0"><span class="grow ttl">${esc(it.t)}</span>${srcTag(it)}</div>${bacaan(it)}</div>
+      <div class="box"><div class="row" style="min-height:0"><span class="grow ttl">${esc(tajuk(it.t))}</span>${srcTag(it)}</div>${bacaan(it)}</div>
       <div class="btns" style="justify-content:space-between"><button class="btn ghost" data-act="bacaPrev" ${i ? '' : 'disabled style="opacity:.4"'}>‹ Sebelum</button><button class="btn" data-act="bacaNext" data-k="${esc(e.k)}">${i === rows.length - 1 ? 'Dah baca · selesai' : 'Dah baca · seterusnya ›'}</button></div>
       <div class="box"><span class="lbl">Urutan ${slotName(o.slot).toLowerCase()} aku</span>${rows.map((r, j) => `<div class="row"><span class="grow ttl" ${j === i ? 'style="color:var(--pine)"' : ''}>${esc(entryTitle(r))}</span>
         <button class="btn ghost" data-act="naik" data-k="${esc(r.k)}" ${j ? '' : 'disabled style="opacity:.3"'} aria-label="Naik">↑</button><span class="ck ${tk[r.k] ? 'on' : ''}">${tk[r.k] ? '✓' : ''}</span></div>`).join('')}</div></div>`;
@@ -519,7 +599,7 @@
         : '<p class="empty">Senarai zon tak dapat dimuatkan.</p>') + '</div>';
   }
   const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
-  const SH = { entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon };
+  const SH = { lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon };
   /* audio ayat demi ayat (everyayah.com, Alafasy) */
   const AU = new Audio(); let auLeft = 0;
   const p3 = n => String(n).padStart(3, '0');
@@ -530,17 +610,25 @@
   function closeSheet() { if (S.main) stopAudio(); S.sheet = null; S.photo = ''; render(); }
 
   /* ---------- render ---------- */
-  const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal };
+  const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal, solat: vSolat };
   function render() {
     const app = $('#app'), tb = $('#tabbar'), sh = $('#sheet');
-    document.documentElement.setAttribute('data-d', String(DB.ls.get('design', 1)));
+    document.documentElement.dataset.mode = mode();
+    $('meta[name="theme-color"]').content = mode() === 'gelap' ? '#10172e' : '#fffbf2';
     document.documentElement.setAttribute('data-lang', DB.ls.get('lang', 'bm'));
     S.uid = DB.auth.uid();
     if (kunci()) { S.gate = 'kod'; tb.hidden = true; sh.hidden = true; if (!$('#g-kod')) app.innerHTML = vGate(); return; }
     if (!S.uid || !DB.get('prof/' + S.uid)) { tb.hidden = true; sh.hidden = true; app.innerHTML = vGate(); return; }
     tb.hidden = false;
-    tb.innerHTML = TABS.map(t => `<button class="${t[0] === S.tab ? 'on' : ''}" data-act="tab" data-t="${t[0]}" aria-label="${t[1]}"><svg class="ic"><use href="#i-${t[0]}"/></svg><b>${t[1]}</b></button>`).join('');
-    app.innerHTML = VIEWS[S.tab]();
+    document.body.dataset.sky = skyNow();
+    tb.innerHTML = TABS.slice(0, UTAMA).map(tabBtn).join('') +
+      `<button class="${TABS.slice(UTAMA).some(t => t[0] === S.tab) ? 'on' : ''}" data-act="lagi" aria-expanded="${S.sheet?.name === 'lagi'}" aria-controls="sheet"><svg class="ic"><use href="#i-lagi"/></svg><b>Lagi</b></button>`;
+    if ($('#musafir') && S.tab === 'solat' && S.solatView === 'jejak') {
+      // Kekalkan borang yang sedang diisi jika rekod dimuat semula.
+      $('#sunat-hari').innerHTML = sunatHari();
+      $('#qada').innerHTML = qadaRows();
+      $('#musafir-log').innerHTML = musafirLog();
+    } else app.innerHTML = VIEWS[S.tab]();
     if (S.sheet) {
       // borang: jangan lukis semula masa pengguna menaip
       const borang = S.sheet.name === 'form' || S.sheet.name === 'add' || S.sheet.name === 'profil';
@@ -555,8 +643,9 @@
 
   /* ---------- tindakan ---------- */
   const A = {
-    tab(el) { S.tab = el.dataset.t; S.fam = ''; S.open = ''; window.scrollTo(0, 0); render(); },
-    design() { DB.ls.set('design', (DB.ls.get('design', 1) % 3) + 1); render(); },
+    tab(el) { S.tab = el.dataset.t; S.fam = ''; S.open = ''; S.panduan = ''; window.scrollTo(0, 0); closeSheet(); },
+    mode() { DB.ls.set('mode', mode() === 'gelap' ? 'cerah' : 'gelap'); render(); },
+    lagi() { openSheet('lagi'); },
     tutup() { closeSheet(); },
     /* pintu masuk */
     async gKod() {
@@ -751,11 +840,35 @@
       AU.play().catch(() => { S.main = ''; toast('Audio tak dapat dimainkan'); render(); });
       render();
     },
+    solatView(el) { S.solatView = el.dataset.k; render(); },
+    panduanOpen(el) {
+      S.panduanScroll = window.scrollY;
+      S.panduan = el.dataset.id;
+      render(); window.scrollTo(0, 0);
+      $('.lekat button')?.focus({ preventScroll: true });
+    },
+    panduanKembali() {
+      const id = S.panduan;
+      S.panduan = ''; render(); window.scrollTo(0, S.panduanScroll);
+      $(`[data-act="panduanOpen"][data-id="${id}"]`)?.focus({ preventScroll: true });
+    },
+    sunatTick(el) {
+      const k = el.dataset.k, d = today(), ticks = sunatDoc(d);
+      DB.merge(priv('sunat-' + d), { [k]: !ticks[k] });
+    },
+    qada(el) {
+      const k = el.dataset.k, q = qadaDoc();
+      DB.merge(priv('qada'), { [k]: Math.max(0, (q[k] || 0) + Number(el.dataset.n)) });
+    },
+    musafirPadam(el) {
+      const catatan = musafirDoc();
+      delete catatan[el.dataset.id];
+      DB.put(priv('musafir'), catatan);
+    },
     /* puasa, hari penting */
     pm(el) { const m = S.pm || new Date(); S.pm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); },
     pDay(el) { openSheet('pday', { d: el.dataset.d }); },
     pSet(el) { setPuasa(el.dataset.d, el.dataset.j); closeSheet(); },
-    hpv(el) { S.hpView = el.dataset.c; render(); },
     hm(el) { const m = S.hm || new Date(); S.hm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); }
   };
 
@@ -774,7 +887,16 @@
     }
     Promise.resolve(f(el)).catch(e => { console.error(e); toast('Ada masalah, cuba lagi'); });
   });
+  document.addEventListener('submit', ev => {
+    if (ev.target.id !== 'musafir') return;
+    ev.preventDefault();
+    const jenis = val('m-jenis'), waktu = val('m-waktu'), tarikh = val('m-tarikh');
+    if (!S.uid || !MUSAFIR.includes(jenis) || !waktuMusafir(jenis).includes(waktu) || !tarikh) return;
+    DB.merge(priv('musafir'), { [uidNew()]: { jenis, waktu, tarikh, tempat: val('m-tempat'), at: Date.now() } });
+    $('#m-tempat').value = '';
+  });
   document.addEventListener('change', async ev => {
+    if (ev.target.id === 'm-jenis') $('#m-waktu').innerHTML = opts(waktuMusafir(ev.target.value));
     const t = ev.target, f = t.files && t.files[0]; if (!f) return;
     try {
       if (t.id === 'pf-file') { S.photo = await resize(f, 220, 0.72); if (S.photo.length > 38000) S.photo = await resize(f, 150, 0.6); $('#pf-prev').innerHTML = `<img src="${S.photo}" alt="">`; }
@@ -789,6 +911,7 @@
   window.addEventListener('ji-penuh', () => toast('Simpanan phone penuh. Buang gambar yang besar.'));
 
   /* ---------- mula ---------- */
+  sistemGelap.addEventListener('change', render);
   fetch('data/ayat.json').then(r => r.json()).then(j => { Q.ayat = j; render(); }).catch(() => {});
   /* senarai zon: terkini dari API (disimpan seminggu), sandaran data/zon.json */
   (function zonLoad() {
@@ -800,6 +923,11 @@
       .catch(() => { if (!Q.zon) fetch('data/zon.json').then(r => r.json()).then(j => { Q.zon = j; render(); }).catch(() => {}); });
   })();
   window.addEventListener('online', () => { W.gagal = ''; render(); });
+  function kemasLangit() {
+    if (!$('#tabbar').hidden && document.visibilityState === 'visible') document.body.dataset.sky = skyNow();
+  }
+  document.addEventListener('visibilitychange', kemasLangit);
+  setInterval(kemasLangit, 60000);
   if (DB.auth.hasKod()) S.gate = 'pilih';
   DB.on(render);
   render();
