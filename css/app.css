@@ -306,3 +306,4 @@ details.box summary{cursor:pointer;list-style-position:inside;min-height:24px}
 .sheet .tog{--on-pine:var(--pine)}
 .sheet .tog.on::after{background:var(--bg)}
 .fw{font-size:13px}.fw b{font-size:15px}
+html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:manipulation}
