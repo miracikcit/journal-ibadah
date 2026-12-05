@@ -1109,6 +1109,15 @@
   setInterval(kemasLangit, 60000);
   if (DB.auth.hasKod()) S.gate = 'pilih';
   DB.on(render);
+  /* kunci zoom (Mira, 5 Dis 2026): iPhone abaikan user-scalable=no, jadi sekat pinch dan tekan dua kali di sini */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  let tapAkhir = 0;
+  document.addEventListener('touchend', e => {
+    const t = Date.now();
+    if (t - tapAkhir < 350 && !e.target.closest('input,textarea,select')) { e.preventDefault(); const el = e.target.closest('[data-act]'); if (el) el.click(); }
+    tapAkhir = t;
+  }, { passive: false });
   render();
   (function sambungKod() {   // kod yang ditaip sebelum muat semula (buka kunci alamat sync)
     let k = ''; try { k = sessionStorage.getItem('ji-kod') || ''; sessionStorage.removeItem('ji-kod'); } catch (e) {}
