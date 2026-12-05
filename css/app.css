@@ -307,3 +307,4 @@ details.box summary{cursor:pointer;list-style-position:inside;min-height:24px}
 .sheet .tog.on::after{background:var(--bg)}
 .fw{font-size:13px}.fw b{font-size:15px}
 html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:manipulation}
+.versi{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 20px;border-radius:16px;background:linear-gradient(145deg,#f3d58a,#c99a3a);color:#10172e;font-size:12px;box-shadow:0 8px 24px #0006;min-height:48px}.versi b{font-size:14px}

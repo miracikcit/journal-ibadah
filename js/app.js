@@ -748,7 +748,7 @@
       (Q.zon ? Object.keys(by).map(n => `<div class="box"><span class="lbl">${esc(n)}</span>${by[n].map(x => `<button class="row" data-act="zonSet" data-z="${esc(x[0])}"><span class="grow"><span class="ttl">${esc(x[2])}</span><br><span class="sm">${esc(x[0])}</span></span><span class="ck ${x[0] === z ? 'on' : ''}">${x[0] === z ? '✓' : ''}</span></button>`).join('')}</div>`).join('')
         : '<p class="empty">Senarai zon tak dapat dimuatkan.</p>') + '</div>';
   }
-  const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+  const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}<button class="btn ghost wide" data-act="tutup">Tutup</button><p class="sm" style="text-align:center">Versi ${esc(window.JI_CONFIG.version)}</p></div>`;
   const SH = { lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon };
   /* audio ayat demi ayat (everyayah.com, Alafasy) */
   const AU = new Audio(); let auLeft = 0;
@@ -1125,4 +1125,23 @@
     i.value = k; S.sibuk = true; A.gKod().catch(() => {}).finally(() => { S.sibuk = false; });
   })();
   if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* versi baru (5 Dis 2026): semak config.js dari pelayan masa buka dan setiap kali app kembali ke depan; beza = jalur "Versi baru" */
+  const VER = window.JI_CONFIG.version;
+  async function semakVersi() {
+    if (/^(localhost|127\.)/.test(location.hostname) || $('#versi')) return;
+    try {
+      const t = await (await fetch('js/config.js?t=' + Date.now(), { cache: 'no-store' })).text(), v = (t.match(/version: '([^']+)'/) || [])[1];
+      if (!v || v === VER) return;
+      const b = document.createElement('button'); b.id = 'versi'; b.className = 'versi';
+      b.innerHTML = '<b>Versi baru ada</b><span>Tekan untuk kemaskini</span>';
+      b.onclick = async () => {
+        b.disabled = true; b.querySelector('span').textContent = 'Mengemaskini…';
+        try { const r = await navigator.serviceWorker?.getRegistrations?.(); await Promise.all((r || []).map(x => x.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {}
+        location.replace(location.pathname + '?v=' + v);
+      };
+      document.body.appendChild(b);
+    } catch (e) {}
+  }
+  semakVersi();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) semakVersi(); });
 })();
