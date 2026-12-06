@@ -299,6 +299,8 @@
   const skyHead = (t, s, right = modeBtn()) => `<header class="sky sky-head">${skyArt}${head(t, s, right)}</header>`;
   /* Murajaah (js/murajaah.js): segmen ke-4 tab Hafalan + kad Home */
   const MJ = window.JIMurajaah({ DB, S, esc, render: () => render(), openSheet: (n, o) => openSheet(n, o), closeSheet: () => closeSheet(), toast: m => toast(m), today, ymd, head, avatar });
+  /* Mod Kanak-kanak (js/anak.js): kotak Anak saya dalam Keluarga */
+  const AK = window.JIAnak({ DB, S, esc, render: () => render(), openSheet: (n, o) => openSheet(n, o), closeSheet: () => closeSheet(), toast: m => toast(m), today, ymd }, MJ);
   const opts = (arr, cur) => arr.map(o => { const v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
   const field = (id, label, inner) => `<div class="field"><label for="${id}">${label}</label>${inner}</div>`;
 
@@ -470,11 +472,11 @@
           <div class="pz"><span class="c num">${pn(p)}</span><span class="grow sm">hari berpuasa<br>sepanjang tahun ${hy || ''}H</span></div>
           ${p.puasaHari === today() ? '<span class="tag r" style="align-self:flex-start">Puasa hari ini</span>' : ''}
           ${isAdmin() && S.fam !== S.uid ? `<button class="btn ghost" style="align-self:flex-start" data-act="pinReset" data-u="${esc(S.fam)}">Set semula PIN</button>` : ''}</div>
-        <div class="box"><span class="lbl">Hari ${esc(p.name)}</span>${tl ? `<div class="tl">${tl}</div>` : '<p class="sm">Belum ada amalan dalam garis masa.</p>'}</div>`;
+        ${AK.famBox(S.fam)}<div class="box"><span class="lbl">Hari ${esc(p.name)}</span>${tl ? `<div class="tl">${tl}</div>` : '<p class="sm">Belum ada amalan dalam garis masa.</p>'}</div>`;
     }
     return skyHead('Keluarga', profs.length + ' ahli berdaftar') + `<div class="box">${profs.map(p => `<button class="row" data-act="fam" data-u="${esc(p._id)}">${avatar(p)}
       <span class="grow"><span class="ttl">${esc(p.name)}${p._id === S.uid ? ' (aku)' : ''}</span><br><span class="sm">${Array.isArray(p.tl) ? p.tl.length : 0} amalan${p.rel ? ' · ' + esc(p.rel) : ''}</span></span>
-      <span class="fs"><span class="sm num">${pn(p)} hari puasa</span>${p.puasaHari === today() ? '<span class="tag r">Puasa hari ini</span>' : ''}</span></button>`).join('')}</div>` +
+      <span class="fs"><span class="sm num">${pn(p)} hari puasa</span>${p.puasaHari === today() ? '<span class="tag r">Puasa hari ini</span>' : ''}</span></button>`).join('')}</div>` + AK.famBox(S.uid) +
       (window.JI_CONFIG.api ? '' : '<p class="sm">Mod tempatan: profil keluarga lain akan muncul lepas app disambung ke Sheet.</p>');
   }
 
@@ -752,7 +754,7 @@
         : '<p class="empty">Senarai zon tak dapat dimuatkan.</p>') + '</div>';
   }
   const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}<button class="btn ghost wide" data-act="tutup">Tutup</button><p class="sm" style="text-align:center">Versi ${esc(window.JI_CONFIG.version)}</p></div>`;
-  const SH = { lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon, ...MJ.sheets };
+  const SH = { lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon, ...MJ.sheets, ...AK.sheets };
   /* audio ayat demi ayat (everyayah.com, Alafasy) */
   const AU = new Audio(); let auLeft = 0;
   const p3 = n => String(n).padStart(3, '0');
@@ -784,7 +786,7 @@
     } else app.innerHTML = VIEWS[S.tab]();
     if (S.sheet) {
       // borang: jangan lukis semula masa pengguna menaip
-      const borang = S.sheet.name === 'form' || S.sheet.name === 'add' || S.sheet.name === 'profil';
+      const borang = S.sheet.name === 'form' || S.sheet.name === 'add' || S.sheet.name === 'profil' || S.sheet.name === 'akForm';
       if (!borang || S.sheetDirty) { const h = SH[S.sheet.name](S.sheet.o); if (!h) { S.sheet = null; sh.hidden = true; return; } sh.innerHTML = h; }
       S.sheetDirty = false; sh.hidden = false;
     } else { sh.hidden = true; sh.innerHTML = ''; }
@@ -1053,7 +1055,8 @@
     },
     fidGanda() { gantiSet({ ganda: gantiKira().ganda ? 0 : 1 }); },
     hm(el) { const m = S.hm || new Date(); S.hm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); },
-    ...MJ.actions
+    ...MJ.actions,
+    ...AK.actions
   };
 
   const SEKALI = new Set(['gKod', 'gPin', 'gDaftar', 'pinReset', 'formSave', 'lamaMasuk']);
@@ -1082,6 +1085,7 @@
   document.addEventListener('change', async ev => {
     if (ev.target.id === 'm-jenis') $('#m-waktu').innerHTML = opts(waktuMusafir(ev.target.value));
     if (ev.target.dataset.ch && MJ.change[ev.target.dataset.ch]) { MJ.change[ev.target.dataset.ch](ev.target); return; }
+    if (ev.target.dataset.ch && AK.change[ev.target.dataset.ch]) { AK.change[ev.target.dataset.ch](ev.target); return; }
     const t = ev.target, f = t.files && t.files[0]; if (!f) return;
     try {
       if (t.id === 'pf-file') { S.photo = await resize(f, 220, 0.72); if (S.photo.length > 38000) S.photo = await resize(f, 150, 0.6); $('#pf-prev').innerHTML = `<img src="${S.photo}" alt="">`; }

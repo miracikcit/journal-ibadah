@@ -352,3 +352,73 @@ html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:
 .mp-h span{font-family:"KFGQPC Hafs",var(--arab);font-size:clamp(14px,4vw,19px);border:1.5px solid #b98a34;border-radius:999px;padding:0 22px;background:#f1e2b8}
 .mp-12 .mp-l{text-align-last:center}
 .mp-no{text-align:center;font-size:13px;color:#7b5a1d;padding-top:4px}
+
+/* ---------- Mod Kanak-kanak: Misi Bintang (design A, 6 Dis 2026) ---------- */
+.ak-box,.sheet .in.ak{--ak-ink:#fff3de;--ak-panel:#222d50;--ak-edge:#7b729e;--ak-gold:#ffd792}
+.ak-box{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px;color:var(--ak-ink);
+  background:radial-gradient(circle,#fce2ae 1px,transparent 1.6px) 14px 30px/79px 89px,radial-gradient(ellipse at 52% 20%,#413469,transparent 70%),#10172e;border:1px solid #7b729e66}
+.ak-top,.ak-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ak-box .lbl,.ak .lbl{color:var(--ak-gold)}
+.ak-box .sm{color:#d8d2ee}
+.ak-tag{padding:5px 11px;border-radius:30px;background:var(--ak-panel);border:1px solid var(--ak-edge);font-size:12px;font-weight:700;color:var(--ak-gold)}
+.ak-kid{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;padding:12px;border-radius:20px;background:var(--ak-panel);border:1px solid var(--ak-edge);color:inherit;font:inherit;width:100%}
+.ak-kid b{display:block;font:900 20px/1.15 Nunito,"DM Sans",sans-serif}
+.ak-kid small{display:block;font-size:13px;font-weight:600;color:#d8d2ee;margin-top:2px}
+.ak-kid .ak-hero{color:var(--ak-gold)}
+.ak-kid .go{color:var(--ak-gold);font-size:24px}
+.ak-av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:#d5c5ff;flex:none}
+.ak-av.big{width:96px;height:96px;font-size:52px;box-shadow:0 0 0 6px #10172e,0 0 0 8px var(--ak-gold),0 0 28px #ffd79255}
+.ak-btn{font:800 17px/1.2 "DM Sans",sans-serif;min-height:54px;border-radius:22px;border:1px solid transparent;background:var(--ak-gold);color:#10172e;padding:10px 14px;width:100%;touch-action:manipulation}
+.ak-btn.ghost{background:var(--ak-panel);color:var(--ak-ink);border-color:var(--ak-edge)}
+.ak-btn.danger{color:#ffb4a8}
+.ak-btn:active,.ak-chip:active,.ak-ans button:active{transform:scale(.97)}
+.sheet .in.ak{color:var(--ak-ink);gap:14px;background:radial-gradient(circle,#fce2ae 1px,transparent 1.6px) 14px 68px/79px 89px,radial-gradient(ellipse at 52% 30%,#413469,transparent 65%),#10172e}
+.ak-x{font:700 15px "DM Sans",sans-serif;color:var(--ak-gold);background:none;border:0;padding:8px 0;min-height:44px}
+.ak-me{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin-top:6px}
+.ak-me h1{font:900 34px/1.05 Nunito,"DM Sans",sans-serif;margin:8px 0 0}
+.ak-me p{margin:0;color:#d8d2ee;font-weight:600}
+.ak-card{background:var(--ak-panel);border:1px solid var(--ak-edge);border-radius:22px;padding:13px;display:flex;flex-direction:column;gap:10px}
+.ak-sur{margin:0;font-weight:600;line-height:1.6}
+.ak-week{background:var(--ak-panel);border:1px solid var(--ak-edge);border-radius:22px;padding:13px 9px 15px}
+.ak-week h3{margin:0 0 10px 4px;font-size:15px}
+.ak-week ol{list-style:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0;padding:0;text-align:center;font-size:11px;font-weight:700}
+.ak-week li span{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;border:1px dashed var(--ak-edge);margin-bottom:4px;font-size:18px}
+.ak-week li span.on{background:var(--ak-gold);color:#594018;border:1px solid transparent}
+.ak-in{width:100%;min-height:48px;border-radius:16px;border:1px solid var(--ak-edge);background:#10172e;color:var(--ak-ink);font:600 17px "DM Sans",sans-serif;padding:8px 12px}
+.ak-avs{display:flex;flex-wrap:wrap;gap:8px}
+.ak-avs button{width:48px;height:48px;border-radius:50%;font-size:26px;background:#10172e;border:1px solid var(--ak-edge)}
+.ak-avs button.on{border:3px solid var(--ak-gold);background:#3a3466}
+.ak-chips,.ak-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.ak-row.c{justify-content:center}
+.ak-chip{font:700 14px "DM Sans",sans-serif;min-height:40px;padding:6px 12px;border-radius:20px;border:1px solid var(--ak-edge);background:#10172e;color:var(--ak-ink)}
+.ak-chip.on{background:var(--ak-gold);color:#10172e;border-color:transparent}
+.ak-tg{width:100%;background:none;border:0;color:inherit;font:600 15px "DM Sans",sans-serif;text-align:left;padding:6px 0;flex-wrap:nowrap}
+.ak-tg small{display:block;font-size:12px;color:#d8d2ee}
+.ak .tog{--on-pine:var(--ak-gold)}.ak .tog.on::after{background:#10172e}
+.ak-prog{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.ak-prog i{height:6px;background:var(--ak-edge);border-radius:4px;opacity:.6}
+.ak-prog i.done,.ak-prog i.now{background:var(--ak-gold);opacity:1}.ak-prog i.now{opacity:.55}
+.ak-art{display:block;width:100%;height:150px}.ak-art.big{height:220px;filter:drop-shadow(0 0 12px #ffd79255)}
+.ak-stars3{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--ak-gold)}
+.ak-st{width:48px;height:48px;fill:var(--ak-gold)}.ak-st.s{width:26px;height:26px}
+.ak-h2{font:900 30px/1.08 Nunito,"DM Sans",sans-serif;text-align:center;margin:2px 0;letter-spacing:-.02em}
+.ak-ayah{display:grid;place-items:center;text-align:center;min-height:170px;padding:22px 12px;background:#222c51;border:1px solid var(--ak-edge);
+  border-radius:48% 48% 19px 19px / 34% 34% 19px 19px;box-shadow:0 0 24px #bc9dec35,inset 0 0 0 5px #10172e}
+.ak-ayah.ans{border-radius:22px;min-height:0;gap:6px;border-color:var(--ak-gold)}
+.ak-ayah .mq,.ak-hint.mq{color:var(--ak-ink);font-size:clamp(26px,8vw,34px)}
+.ak-hint{text-align:center;color:var(--ak-gold)!important}
+.ak-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.ak-act .ak-btn{font-size:20px;min-height:64px}
+.ak-ans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ak-ans button{min-height:86px;border-radius:22px;border:1px solid var(--ak-edge);background:#2c3b69;color:var(--ak-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px}
+.ak-ans button:nth-child(2n){background:#463971}
+.ak-ans b{font:900 19px/1.1 Nunito,"DM Sans",sans-serif}
+.ak-ans .mq-sm{font-family:"KFGQPC Hafs",Amiri,serif;font-size:18px;color:#d8d2ee}
+.ak-ans button.ok{background:#2e7d5b;border-color:#8be0b4}.ak-ans button.no{background:#7a3446;border-color:#ffb4a8}
+.ak-ans button:disabled{opacity:1}
+.ak-res{text-align:center;font-weight:700;margin:0}.ak-res.soft{font-weight:600;color:#d8d2ee}
+.ak-btn{text-align:center}
+.ak-week h3{font:800 15px "DM Sans",sans-serif;color:var(--ak-ink)}
+.sheet .ak .ak-ayah .mq,.sheet .ak .ak-hint.mq{font-size:clamp(28px,8.5vw,36px);line-height:1.9;color:var(--ak-ink)}
+.ak-kid b,.ak-kid small,.ak-me h1,.ak-h2,.ak-tag{overflow-wrap:anywhere}
+.ak-tag{max-width:60%;text-align:center}
