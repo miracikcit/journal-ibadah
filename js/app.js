@@ -1122,11 +1122,12 @@
   /* kunci zoom (Mira, 5 Dis 2026): iPhone abaikan user-scalable=no, jadi sekat pinch dan tekan dua kali di sini */
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-  let tapAkhir = 0;
+  let tapAkhir = 0, tapEl = null;
   document.addEventListener('touchend', e => {
     const t = Date.now();
-    if (t - tapAkhir < 350 && !e.target.closest('input,textarea,select')) { e.preventDefault(); const el = e.target.closest('[data-act]'); if (el) el.click(); }
-    tapAkhir = t;
+    const el = e.target.closest('.qada-btn');   // butang + / − sahaja: tekan laju tetap dikira, tak zoom. Tempat lain dibiar (dulu leret laju jadi klik hantu)
+    if (t - tapAkhir < 350 && el && el === tapEl && !el.disabled) { e.preventDefault(); el.click(); }   // dua tekan pada butang yang SAMA sahaja
+    tapAkhir = t; tapEl = el;
   }, { passive: false });
   render();
   (function sambungKod() {   // kod yang ditaip sebelum muat semula (buka kunci alamat sync)

@@ -26,7 +26,7 @@ window.JIAnak = function (C, MJ) {
   function kad(a, uid) {
     const h = a.hero === 'maliq' ? heroData() : null;
     return `<button class="ak-kid" data-act="${uid === S.uid ? 'akBuka' : 'akLihat'}" data-id="${esc(a.id)}" data-u="${esc(uid)}"><span class="ak-av">${esc(a.av || '⭐')}</span>
-      <span class="grow"><b>${esc(a.n)}</b><small>${esc(umur(a))} · ${a.st || 0} ★</small>${h ? `<small class="ak-hero">Hero Maliq: ${(h.s || []).length + (h.ak ? 1 : 0)} lulus · ${(h.lemah || []).length} ayat lemah</small>` : ''}</span><span class="go">›</span></button>`;
+      <span class="grow"><b>${esc(a.n)}</b><small>${esc(umur(a))} · ${+a.st || 0} ★</small>${h ? `<small class="ak-hero">Hero Maliq: ${(h.s || []).length + (h.ak ? 1 : 0)} lulus · ${(h.lemah || []).length} ayat lemah</small>` : ''}</span><span class="go">›</span></button>`;
   }
   function famBox(uid) {
     const l = senarai(uid), sendiri = uid === S.uid;
@@ -42,7 +42,7 @@ window.JIAnak = function (C, MJ) {
     const minggu = weekRow(a.log);
     const lem = Object.keys(a.lemah || {}).sort();
     return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Keluarga</button><span class="ak-tag">Mod Kanak-kanak</span></div>
-      <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${a.st || 0} ★</p></div>
+      <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>
       <button class="ak-btn" data-act="akMula" data-id="${esc(a.id)}">Mula misi · ${a.q || 3} soalan</button>
       ${minggu}
       <div class="ak-card"><span class="lbl">Surah ${esc(a.n)} (${(a.s || []).length})</span><p class="ak-sur">${(a.s || []).map(n => esc(MJ.sname(n))).join(' · ') || 'Belum pilih surah.'}</p></div>
@@ -58,7 +58,7 @@ window.JIAnak = function (C, MJ) {
     const a = senarai(o.u).find(x => x.id === o.id); if (!a) return '';
     const p = DB.get('prof/' + o.u) || {};
     return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Kembali</button><span class="ak-tag">Anak ${esc(p.name || '')}</span></div>
-      <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${a.st || 0} ★</p></div>${weekRow(a.log)}
+      <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>${weekRow(a.log)}
       <div class="ak-card"><span class="lbl">Surah</span><p class="ak-sur">${(a.s || []).map(n => esc(MJ.sname(n))).join(' · ') || '-'}</p></div></div>`;
   }
 
@@ -143,7 +143,7 @@ window.JIAnak = function (C, MJ) {
     else {
       m.step = 'end';
       const ok = m.res.filter(r => r).length, sv = m.sv.filter(Boolean).length, n = Math.max(1, Math.min(3, Math.round((ok + sv) / (m.qs.length + m.sv.length) * 3)));
-      kemas(m.id, a => { a.log = Object.assign({}, a.log); a.log[today()] = (a.log[today()] || 0) + 1; Object.keys(a.log).sort().slice(0, -90).forEach(k => delete a.log[k]); a.st = (a.st || 0) + n; });
+      kemas(m.id, a => { a.log = Object.assign({}, a.log); a.log[today()] = (a.log[today()] || 0) + 1; Object.keys(a.log).sort().slice(0, -90).forEach(k => delete a.log[k]); a.st = (+a.st || 0) + n; });
     }
     render(); const sh = document.getElementById('sheet'); if (sh) sh.scrollTop = 0;
   }
@@ -178,7 +178,8 @@ window.JIAnak = function (C, MJ) {
     akHintOn() { S.ak.hint = 1; render(); },
     akAns() { S.ak.ans = 1; render(); },
     akJawab(el) {
-      const m = S.ak, q = m.qs[m.i], ok = el.dataset.r === '1', k = q.s + ':' + (q.a + 1);
+      const m = S.ak; if (!m || Date.now() - (m.tj || 0) < 450) return; m.tj = Date.now();   // tekan dua kali laju = satu jawapan sahaja
+      const q = m.qs[m.i], ok = el.dataset.r === '1', k = q.s + ':' + (q.a + 1);
       m.res.push(ok);
       kemas(m.id, a => { const L = a.lemah = Object.assign({}, a.lemah), o = L[k];
         if (!ok) L[k] = { c: 0, due: tambah(today(), 1) };
