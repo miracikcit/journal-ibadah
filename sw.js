@@ -2,9 +2,9 @@
    Data mushaf (data/mushaf/**: surah, muka surat, fon) dalam cache berasingan MUSHAF yang KEKAL bila versi naik
    (cache dulu, sebab datanya tak berubah), supaya Murajaah dan Mod Kanak-kanak jalan offline selepas kemaskini.
    Data mushaf dibina semula? Tukar nama MUSHAF (cth 'ji-mushaf-2'): cache lama dibuang, phone ambil yang baru. */
-const V = '2026.12.06-5';
+const V = '2026.12.07-1';
 const MUSHAF = 'ji-mushaf-1';
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=' + V, 'js/config.js?v=' + V, 'js/store.js?v=' + V, 'js/hijri.js?v=' + V, 'js/seed.js?v=' + V, 'js/solat.js?v=' + V, 'js/murajaah.js?v=' + V, 'js/anak.js?v=' + V, 'js/app.js?v=' + V, 'js/pasang.js?v=' + V, 'data/ayat.json', 'data/zon.json', 'data/quran/67.json', 'icons/icon-180.png', 'icons/icon-192.png'];
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=' + V, 'js/config.js?v=' + V, 'js/store.js?v=' + V, 'js/hijri.js?v=' + V, 'js/seed.js?v=' + V, 'js/solat.js?v=' + V, 'js/murajaah.js?v=' + V, 'js/anak.js?v=' + V, 'js/app.js?v=' + V, 'js/pasang.js?v=' + V, 'data/ayat.json', 'data/zon.json', 'data/quran/67.json', 'icons/icon-180.png', 'icons/icon-192.png'].concat(Array.from({ length: 12 }, (_, i) => 'icons/puasa/' + String(i + 1).padStart(2, '0') + '.webp'));   // sticker berbuka puasa
 /* disimpan masa pasang: indeks, ayat kembar, fon, Al-Fatihah + Juz 30 (surah 78–114) dan muka suratnya (1, 582–604). Selebihnya disimpan bila dibuka. */
 const siri = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const MUSHAF_ASAS = ['index.json', 'kembar.json', 'hafs.ttf'].concat([1].concat(siri(78, 114)).map(n => n + '.json'), [1].concat(siri(582, 604)).map(p => 'p/' + p + '.json')).map(f => 'data/mushaf/' + f);
@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (same && /\/js\/config\.js$/.test(u.pathname) && u.searchParams.has('t')) return;   // semakan versi (config.js?t=…): terus ke rangkaian, jangan disimpan
-  const segar = same && !u.search.includes('v=') && !/\.(png|json)$/.test(u.pathname);   // index.html, config: jangan guna cache browser
+  const segar = same && !u.search.includes('v=') && !/\.(png|webp|json)$/.test(u.pathname);   // index.html, config: jangan guna cache browser
   e.respondWith(fetch(e.request, segar ? { cache: 'no-cache' } : undefined).then(r => { if (r.ok) { const c = r.clone(); caches.open('ji-' + V).then(x => x.put(e.request, c)); } return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
 });

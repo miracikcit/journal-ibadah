@@ -422,3 +422,50 @@ html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:
 .sheet .ak .ak-ayah .mq,.sheet .ak .ak-hint.mq{font-size:clamp(28px,8.5vw,36px);line-height:1.9;color:var(--ak-ink)}
 .ak-kid b,.ak-kid small,.ak-me h1,.ak-h2,.ak-tag{overflow-wrap:anywhere}
 .ak-tag{max-width:60%;text-align:center}
+
+/* tab Puasa: butang kaca, Bulan / Minggu, sticker berbuka, pop up imsak (7 Dis 2026) */
+.kaca{background:radial-gradient(circle at 5% 0,color-mix(in srgb,var(--brass) 20%,transparent),transparent 52%),radial-gradient(circle at 100% 85%,color-mix(in srgb,var(--sky) 18%,transparent),transparent 55%),var(--paper)}
+.ph3{font-size:25px;line-height:1.1}
+.kb,.pseg button.on{--g:var(--mute);display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:46px;padding:8px 10px;border-radius:15px;font-size:14px;font-weight:700;color:var(--ink);border:1px solid color-mix(in srgb,var(--g) 50%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--g) 24%,transparent),color-mix(in srgb,var(--g) 7%,transparent));box-shadow:inset 0 1px 0 #ffffff55,0 3px 10px #10172e1f}
+.kb:active{transform:scale(.98)}
+.kb.big{--g:var(--pine);min-height:58px;font-size:17px;background:linear-gradient(160deg,color-mix(in srgb,var(--g) 42%,transparent),color-mix(in srgb,var(--g) 16%,transparent))}
+.kb.ok,.kb.big.ok{--g:var(--sky);color:var(--sky)}
+.kb.plan{--g:var(--pine);color:var(--pine);border:2px dashed var(--pine)}
+.kb.no{--g:var(--rose);color:var(--rose)}
+.kb.nav{width:46px;flex:none;font-size:18px}
+.pseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:18px;background:color-mix(in srgb,var(--pine) 10%,transparent)}
+.pseg button{min-height:46px;text-align:center;font-weight:700;font-size:14px;color:var(--mute)}
+.pseg button.on{--g:var(--pine);color:var(--pine)}
+.dots.pk{gap:4px}
+.dots.pk button{border-color:transparent;border-radius:14px;min-height:44px;aspect-ratio:auto;color:var(--ink);font-size:13px}
+.dots.pk .wd,.dots.pk span{min-height:0}
+.dots.pk .p-plan{border:2px dashed var(--pine);color:var(--pine)}
+.dots.pk .p-puasa{background:var(--sky);color:var(--bg)}
+.dots.pk .p-batal{color:var(--rose);text-decoration:line-through}
+.dots.pk .pl{border:2px dashed var(--sky)}
+.dots.pk .now{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.dots.pk .pick{outline:2px solid var(--pine);outline-offset:1px}
+.dots.pk .stk{flex-direction:column;font-size:11px;line-height:1.1;gap:0;padding:2px 0}
+.dots.pk .stk img{width:32px;height:32px;object-fit:contain}
+.dots.pk .gt1{border:1.5px solid var(--sky);color:var(--sky)}
+.k-ak{border:2px dashed var(--pine);box-sizing:border-box}
+.k-x{background:linear-gradient(var(--rose),var(--rose)) center/100% 2px no-repeat}
+.k-gt{border:1.5px solid var(--sky);box-sizing:border-box}
+.p-aksi{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:11px}
+.mg{display:grid;grid-template-columns:36px minmax(0,1fr) 128px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.mg .c{font-family:var(--display);font-weight:500;font-size:28px;line-height:1;text-align:center}
+.mg.now .c{color:var(--pine)}
+.mg .ttl{line-height:1.3}
+.ms{display:flex;justify-content:center;min-height:60px}
+.ms img{width:60px;height:60px;object-fit:contain}
+.hadiah{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.hadiah img{width:170px;height:170px;object-fit:contain}
+.hadiah img.baru{animation:lekat .45s ease-out}
+@keyframes lekat{from{transform:scale(1.4) rotate(-12deg);opacity:0}}
+.imsak{position:fixed;inset:0;z-index:65;background:#080d1dcc;display:flex;align-items:center;justify-content:center;padding:24px}
+.imsak>div{position:relative;overflow:hidden;width:100%;max-width:340px;background:var(--paper);border:1px solid var(--pine);border-radius:26px;padding:26px 22px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.imsak h3{font-size:27px;line-height:1.1}
+.imsak strong{font-family:var(--display);font-weight:500;font-size:80px;line-height:1;color:var(--pine)}
+.imsak i{position:absolute;left:0;bottom:0;width:100%;height:5px;background:var(--pine);transform-origin:left;animation:habis 3s linear forwards}
+@keyframes habis{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.hadiah img.baru,.imsak i{animation:none}}

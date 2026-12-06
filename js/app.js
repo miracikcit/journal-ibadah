@@ -116,7 +116,7 @@
     if (!c || c.k !== key) { fetchWaktu(z, now, key); return null; }
     const p = (c.p || []).find(x => x.day === now.day); if (!p) return null;
     const t = sec => MYT.format(new Date(sec * 1000));
-    return { subuh: t(p.fajr), zohor: t(p.dhuhr), asar: t(p.asr), maghrib: t(p.maghrib), isyak: t(p.isha) };
+    return { imsak: t(p.imsak || p.fajr - 600), subuh: t(p.fajr), zohor: t(p.dhuhr), asar: t(p.asr), maghrib: t(p.maghrib), isyak: t(p.isha) };
   }
   function skyNow() {
     const w = waktuHari() || {}, now = MYT.format(new Date());
@@ -130,7 +130,7 @@
       .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(j => {
         if (!Array.isArray(j.prayers) || !j.prayers.length) throw new Error('kosong');
-        DB.ls.set('waktu', { k: key, p: j.prayers.map(x => ({ day: x.day, fajr: x.fajr, dhuhr: x.dhuhr, asr: x.asr, maghrib: x.maghrib, isha: x.isha })) });
+        DB.ls.set('waktu', { k: key, p: j.prayers.map(x => ({ day: x.day, imsak: x.imsak, fajr: x.fajr, dhuhr: x.dhuhr, asr: x.asr, maghrib: x.maghrib, isha: x.isha })) });
       })
       .then(() => { W.gagal = ''; }, () => { W.gagal = key; W.at = Date.now(); })
       .finally(() => { W.busy = ''; render(); });
@@ -157,12 +157,40 @@
     if (d.getDay() === 1 || d.getDay() === 4) return 'Isnin dan Khamis';
     return 'Lain-lain';
   }
-  function setPuasa(dstr, jenis) {
+  /* priv/<uid>/puasa (7 Dis 2026): d = hari BERPUASA { tarikh: jenis } (ini sahaja yang dikira), r = AKAN puasa { tarikh: jenis } (belum dikira, belum
+     tolak baki ganti), x = TAK JADI { tarikh: jenis asal atau 1 }, s = sticker berbuka { tarikh: 1–12 }. Satu tarikh dalam satu keadaan sahaja. */
+  const STIKER = ['Kurma', 'Bulan sabit', 'Pelita', 'Air sirap', 'Bubur lambuk', 'Ketupat', 'Kucing bersongkok', 'Kuih lapis', 'Teko dan teh', 'Masjid', 'Air kelapa', 'Kucing kekenyangan'];
+  const STIKER_URUT = [7, 4, 2, 6, 11, 3, 12, 1, 8, 10, 5, 9];
+  /* sticker setiap hari puasa: yang dah disimpan kekal; yang belum ada dapat sticker paling kurang keluar (semua 12 keluar dulu sebelum berulang) */
+  function stikerPeta(doc) {
+    const out = {}, n = {}, hari = Object.keys(doc.d).sort();
+    hari.forEach(x => { const v = (doc.s || {})[x]; if (v) { out[x] = v; n[v] = (n[v] || 0) + 1; } });
+    hari.forEach(x => {
+      if (out[x]) return;
+      const v = STIKER_URUT.reduce((a, b) => ((n[b] || 0) < (n[a] || 0) ? b : a));
+      out[x] = v; n[v] = (n[v] || 0) + 1;
+    });
+    return out;
+  }
+  const stikerImg = (n, c = '') => `<img class="${c}" src="icons/puasa/${String(n).padStart(2, '0')}.webp" alt="Sticker ${STIKER[n - 1]}">`;
+  /* keadaan: 'puasa' | 'plan' | 'batal' | '' (kosong). Tarikh akan datang tak pernah masuk d. */
+  function tandaPuasa(dstr, st, jenis) {
     const doc = puasaDoc();
-    if (jenis) doc.d[dstr] = jenis; else delete doc.d[dstr];
+    ['d', 'r', 'x', 's'].forEach(k => { doc[k] = doc[k] || {}; });
+    const stk = doc.s[dstr], asal = doc.d[dstr] || doc.r[dstr] || doc.x[dstr] || 1;
+    ['d', 'r', 'x', 's'].forEach(k => { delete doc[k][dstr]; });
+    if (st === 'puasa') { doc.d[dstr] = jenis; if (stk) doc.s[dstr] = stk; }
+    else if (st === 'plan') doc.r[dstr] = jenis;
+    else if (st === 'batal') doc.x[dstr] = asal;   // ingat jenis asal supaya "Jadi puasa semula" pulih sebagai Ganti
+    doc.s = stikerPeta(doc);
     DB.put('priv/' + S.uid + '/puasa', doc);
     DB.merge('prof/' + S.uid, { puasaN: puasaCount(doc), puasaHari: doc.d[today()] ? today() : '', hy: (H.hij(new Date()) || {}).y || 0 });
   }
+  const setPuasa = (dstr, jenis) => tandaPuasa(dstr, !jenis ? '' : dstr > today() ? 'plan' : 'puasa', jenis);
+  const stPuasa = (doc, x) => (doc.d[x] ? 'puasa' : (doc.r || {})[x] ? 'plan' : (doc.x || {})[x] ? 'batal' : '');
+  const jenisAsal = x => { const p = puasaDoc(), v = (p.r || {})[x] || (p.x || {})[x]; return typeof v === 'string' ? v : ''; };
+  /* dah berbuka: hari lepas, atau hari ini selepas Maghrib JAKIM. Tiada waktu JAKIM = tunggu 8 malam (jangan tunjuk sticker sebelum Maghrib sebenar) */
+  const dahBuka = x => x < today() || (x === today() && MYT.format(new Date()) >= ((waktuHari() || {}).maghrib || '20:00'));
   /* ---------- puasa ganti (5 Dis 2026, Mira lulus lakaran https://claude.ai/artifact/8YdF7oHiN8uRRvw6tcs9eu) ----------
      priv/<uid>/ganti: { L: baki lewat masa disimpan, C: baki Ramadan th, th: tahun Hijri Ramadan C, gs: tarikh tanda 'Ganti' yang dah wujud masa
      simpan (tak dikira lagi), hamil, tua, uz: hari lewat kerana uzur berterusan (tiada fidyah lewat), flG / flN: hari fidyah lewat
@@ -216,16 +244,20 @@
   /* jadual cadangan: hari ikut pilihan dijarak sama rata dari esok hingga sehari sebelum Ramadan, simpan 4 hari di hujung kalau cukup.
      Dikira semula setiap hari, jadi tarikh yang terlepas teranjak sendiri. */
   function gantiJadual(k) {
-    const n = k.jum, t = hariIni(), mula = tambahHari(t, 1), dah = puasaDoc().d;
+    const pu = puasaDoc(), t = hariIni(), mula = tambahHari(t, 1), dah = Object.assign({}, pu.d, pu.r, pu.x);
+    // tarikh "Akan puasa" jenis Ganti dikira dalam jadual dulu; baki selebihnya baru disebar
+    const janji = Object.keys(pu.r || {}).filter(x => pu.r[x] === 'Ganti' && x > today() && pd(x) < k.akhir && bolehGanti(pd(x))).sort().slice(0, k.jum).map(pd), n = k.jum - janji.length;
+    const campur = c => janji.concat(c).sort((a, b) => a - b);
     const sah = (d, jd) => { const w = d.getDay(); if (!bolehGanti(d) || dah[ymd(d)]) return false; return jd === 'ik' ? w === 1 || w === 4 : jd === 'hm' ? w === 0 || w === 6 : true; };
     const calon = (jd, simpan) => { const out = [], hujung = tambahHari(k.akhir, -1 - simpan); for (let d = mula; d <= hujung; d = tambahHari(d, 1)) if (sah(d, jd)) out.push(d); return out; };
     const sebar = c => Array.from({ length: n }, (_, i) => c[Math.floor(i * c.length / n)]);
     const hari = Math.max(1, Math.round((k.akhir - t) / 864e5));
-    if (!n) return { tarikh: [], status: 'siap', simpan: 0, hari };
-    let c = calon(k.jd, 4); if (c.length >= n) return { tarikh: sebar(c), status: 'ok', simpan: 4, hari };
-    c = calon(k.jd, 0); if (c.length >= n) return { tarikh: sebar(c), status: 'ok', simpan: 0, hari };
-    c = calon('any', 0); if (c.length >= n) return { tarikh: sebar(c), status: 'laju', simpan: 0, hari };
-    return { tarikh: c, status: 'tak', simpan: 0, hari };
+    if (!k.jum) return { tarikh: [], status: 'siap', simpan: 0, hari };
+    if (!n) return { tarikh: janji, status: 'ok', simpan: 0, hari };
+    let c = calon(k.jd, 4); if (c.length >= n) return { tarikh: campur(sebar(c)), status: 'ok', simpan: janji.some(d => d >= tambahHari(k.akhir, -4)) ? 0 : 4, hari };
+    c = calon(k.jd, 0); if (c.length >= n) return { tarikh: campur(sebar(c)), status: 'ok', simpan: 0, hari };
+    c = calon('any', 0); if (c.length >= n) return { tarikh: campur(sebar(c)), status: 'laju', simpan: 0, hari };
+    return { tarikh: campur(c), status: 'tak', simpan: 0, hari };
   }
   function gantiSet(up) {                       // ubah tetapan (jadual, kadar) tanpa sentuh baki
     DB.put('priv/' + S.uid + '/ganti', Object.assign({}, gantiDoc() || {}, up));
@@ -358,7 +390,7 @@
 
   /* ---------- Home ---------- */
   function vHome() {
-    const p = me(), now = new Date(), h = H.hij(now), e = H.ev(h), tk = tickDoc().k, pu = !!puasaDoc().d[today()];
+    const p = me(), now = new Date(), h = H.hij(now), e = H.ev(h), tk = tickDoc().k, pu = !!puasaDoc().d[today()], akan = !!(puasaDoc().r || {})[today()];
     let isl;
     if (e) isl = `<b>${esc(e[0])}</b>${esc(e[1])}`;
     else {
@@ -382,7 +414,7 @@
         <span class="salam"><span>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ</span></span></div>
       <div class="day"><span class="l">${H.fmtM(now)}</span><span class="h">${esc(H.fmtH(h))}</span>
         ${isl ? `<span class="isl">${isl}</span>` : ''}
-        <div class="glass gw"><button class="gw-t" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button>${homeGanti()}</div></div></div>
+        <div class="glass gw"><button class="gw-t" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : akan ? 'Dah dirancang. Tekan bila kau berpuasa' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button>${homeGanti()}</div></div></div>
       <div class="box"><div class="row" style="min-height:0"><span class="lbl grow">Hari aku</span><button class="btn ghost" data-act="addCustom">+ Amalan</button></div>
         <div class="tl">${tl}</div>${zonNota()}</div>` + (() => {
         const pos = (DB.get('priv/' + S.uid + '/haf') || {}).pos; if (!pos) return '';
@@ -516,16 +548,56 @@
   }
 
   /* ---------- Puasa ---------- */
+  /* lakaran yang Mira luluskan 7 Dis 2026: https://claude.ai/artifact/FRkmhdyfWVciG2Zb1DVq17 (kad hari ini, tab Bulan / Minggu, butang kaca, sticker lepas berbuka) */
+  const ST_NAMA = { plan: 'Akan puasa', puasa: 'Berpuasa', batal: 'Tak jadi puasa' }, namaJenis = t => (t === 'Ganti' ? 'Ganti Ramadan' : t);
+  const pBtn = (x, st, t, c) => `<button class="kb ${c || ''}" data-act="pBuat" data-d="${x}" data-s="${st}">${t}</button>`;
+  function pAksi(doc, x) {
+    const st = stPuasa(doc, x), t = today(), tak = pBtn(x, 'batal', 'Tak jadi puasa', 'no');
+    if (st === 'puasa') return tak;
+    if (x > t) return st === 'plan' ? tak : pBtn(x, 'plan', st === 'batal' ? 'Jadi puasa semula' : 'Akan puasa', 'big');
+    return pBtn(x, 'puasa', x === t ? 'Puasa hari ini' : 'Saya puasa hari itu', 'big') + (st === 'plan' ? tak : '');
+  }
+  function imsakNota() {
+    if (!zonKu()) return '<p class="sm">Pilih zon supaya pop up imsak dan waktu berbuka betul. <button class="lnk" data-act="zonPilih">Pilih zon JAKIM</button></p>';
+    const w = waktuHari(); if (!w) return `<p class="sm">${W.gagal ? 'Waktu imsak tak dapat dimuat. Semak internet.' : 'Memuatkan waktu imsak…'}</p>`;
+    return `<p class="sm">Imsak ${fmtTm(w.imsak)} · Subuh ${fmtTm(w.subuh)} · Berbuka ${fmtTm(w.maghrib)}</p>`;
+  }
+  function pHariIni(doc, stk) {
+    const x = today(), st = stPuasa(doc, x), d = pd(x), siap = st === 'puasa' && dahBuka(x), baru = siap && S.stk !== x;
+    if (siap) S.stk = x;            // animasi lekat sekali sahaja, bukan setiap kali skrin dilukis semula
+    const nota = st === 'puasa' ? namaJenis(doc.d[x]) : st === 'plan' ? 'Dah dirancang: ' + namaJenis(doc.r[x]) : st === 'batal' ? 'Ditanda tak jadi puasa' : H.haram(H.hij(d)) ? 'Ikut takwim, hari ini haram berpuasa' : H.sunat(d, H.hij(d)) ? 'Sunat puasa hari ini' : 'Belum ditanda';
+    return `<section class="box kaca" id="p-hari"><div><h3 class="ph3">${H.DD[d.getDay()]}, ${d.getDate()} ${H.MM[d.getMonth()]}</h3><span class="sm">${esc(nota)}</span></div>
+      ${siap ? `<div class="hadiah">${stikerImg(stk[x], baru ? 'baru' : '')}<b>Alhamdulillah, selesai puasa hari ini</b></div>` : (st === 'puasa' ? '<div class="kb big ok">✓ Berpuasa hari ini</div>' : '') + pAksi(doc, x)}
+      ${imsakNota()}</section>`;
+  }
+  function pMinggu(doc, stk, pelan) {
+    const t = hariIni(), a = tambahHari(t, -t.getDay() + (S.pw || 0) * 7), z = tambahHari(a, 6), bl = d => d.getDate() + ' ' + H.MM[d.getMonth()].slice(0, 3);
+    let o = `<div class="row" style="min-height:0"><button class="kb nav" data-act="pw" data-n="-1" aria-label="Minggu sebelum">‹</button><span class="lbl grow" style="text-align:center">${bl(a)} – ${bl(z)}</span><button class="kb nav" data-act="pw" data-n="1" aria-label="Minggu selepas">›</button></div><div>`;
+    for (let i = 0; i < 7; i++) {
+      const d = tambahHari(a, i), x = ymd(d), st = stPuasa(doc, x), fut = x > today(), jn = doc.d[x] || (doc.r || {})[x], h = H.hij(d);
+      const nota = [x === today() ? 'Hari ini' : '', st === 'batal' ? 'Tak jadi puasa' : jn ? namaJenis(jn) : pelan.has(x) ? 'Jadual ganti' : H.haram(h) ? 'Haram puasa' : H.sunat(d, h) ? 'Sunat puasa' : ''].filter(Boolean).join(' · ');
+      const btn = st === 'puasa' ? (dahBuka(x) ? `<button class="ms" data-act="pJenis" data-d="${x}" aria-label="Ubah tanda ${bl(d)}">${stikerImg(stk[x])}</button>` : pBtn(x, 'batal', '✓ Berpuasa', 'ok'))
+        : st === 'plan' && fut ? pBtn(x, 'batal', '✓ Akan puasa', 'plan') : fut ? pBtn(x, 'plan', 'Akan puasa') : pBtn(x, 'puasa', 'Puasa', st === 'plan' ? 'plan' : '');
+      o += `<div class="mg ${x === today() ? 'now' : ''}"><b class="c">${d.getDate()}</b><span class="ttl">${H.DD[d.getDay()]}<br><span class="sm">${esc(nota)}</span></span>${btn}</div>`;
+    }
+    return o + '</div>';
+  }
   function vPuasa() {
-    const doc = puasaDoc(), now = new Date(), h = H.hij(now), k = gantiKira(), j = gantiJadual(k);
+    const doc = puasaDoc(), stk = stikerPeta(doc), pilih = S.pd || today(), now = new Date(), h = H.hij(now), k = gantiKira(), j = gantiJadual(k);
     const pelan = new Set(j.tarikh.map(ymd)), tgl = d => d.getDate() + ' ' + H.MM[d.getMonth()].slice(0, 3);
     const m = S.pm || new Date(now.getFullYear(), now.getMonth(), 1), y = m.getFullYear(), mo = m.getMonth(), n = new Date(y, mo + 1, 0).getDate();
     let g = ['A', 'I', 'S', 'R', 'K', 'J', 'S'].map(w => `<span class="wd">${w}</span>`).join('');
     for (let i = 0; i < m.getDay(); i++) g += '<span></span>';
     for (let d = 1; d <= n; d++) {
-      const ky = ymd(new Date(y, mo, d)), fut = ky > today(), jn = doc.d[ky];
-      g += `<button class="${jn ? (jn === 'Ganti' ? 'on g ' : 'on ') : ''}${!jn && pelan.has(ky) ? 'pl ' : ''}${ky === today() ? 'now ' : ''}${fut ? 'fut' : ''}" ${fut ? 'disabled' : `data-act="pDay" data-d="${ky}"`} aria-label="${d} ${H.MM[mo]}${jn ? ', ' + esc(jn) : pelan.has(ky) ? ', jadual ganti' : ''}">${d}</button>`;
+      const ky = ymd(new Date(y, mo, d)), st = stPuasa(doc, ky), jn = doc.d[ky] || (doc.r || {})[ky], siap = st === 'puasa' && dahBuka(ky);
+      g += `<button class="${siap ? 'stk ' : st ? 'p-' + st + ' ' : pelan.has(ky) ? 'pl ' : ''}${siap && jn === 'Ganti' ? 'gt1 ' : ''}${ky === today() ? 'now ' : ''}${ky === pilih ? 'pick' : ''}" data-act="pDay" data-d="${ky}" aria-label="${d} ${H.MM[mo]}${st ? ', ' + ST_NAMA[st] + (jn ? ', ' + esc(namaJenis(jn)) : '') : pelan.has(ky) ? ', jadual ganti' : ''}">${siap ? stikerImg(stk[ky]) : ''}${d}</button>`;
     }
+    const dP = pd(pilih), stP = stPuasa(doc, pilih), jP = doc.d[pilih] || (doc.r || {})[pilih];
+    const bulan = `<div class="row" style="min-height:0"><button class="kb nav" data-act="pm" data-n="-1" aria-label="Bulan sebelum">‹</button><span class="lbl grow" style="text-align:center">${H.MM[mo]} ${y}</span><button class="kb nav" data-act="pm" data-n="1" aria-label="Bulan selepas">›</button></div>
+        <div class="dots pk">${g}</div>
+        <div class="legend"><span><i class="k-ak"></i>Akan puasa</span><span><i class="k-g"></i>Berpuasa</span><span><i class="k-x"></i>Tak jadi</span><span><i class="k-pl"></i>Jadual ganti</span><span><i class="k-gt"></i>Dah ganti</span></div>
+        <div class="p-aksi" id="p-aksi"><div><b>${H.DD[dP.getDay()]}, ${dP.getDate()} ${H.MM[dP.getMonth()]}</b><br><span class="sm">${esc([ST_NAMA[stP], jP && namaJenis(jP), !stP && pelan.has(pilih) ? 'Jadual ganti' : '', H.haram(H.hij(dP)) ? 'Ikut takwim, haram berpuasa' : ''].filter(Boolean).join(' · ') || 'Belum ditanda')}</span></div>
+          ${pAksi(doc, pilih)}<button class="kb" data-act="pJenis" data-d="${pilih}">${jP ? 'Tukar jenis puasa' : 'Pilih jenis puasa'}</button></div>`;
     const hy = (h || {}).y, pec = {};
     Object.keys(doc.d).forEach(x => { if ((H.hij(pd(x)) || {}).y === hy) pec[doc.d[x]] = (pec[doc.d[x]] || 0) + 1; });
     const nPec = Object.values(pec).reduce((a, b) => a + b, 0);
@@ -569,11 +641,9 @@
       ${k.fidWajib ? '<button class="btn ghost" data-act="fidBayar" style="align-self:flex-start">Dah bayar fidyah ✓</button>' : ''}
       <p class="sm">Anggaran sahaja. Kadar ikut zakat negeri (Selangor 2026: RM2 / RM4.30 / RM6.30; WP: RM4). Mazhab Syafie: fidyah ${k.ganda ? 'berganda ikut tahun lewat' : 'dikira sekali (gandaan ditutup)'}, ganti tak berganda. Tiada fidyah lewat kalau uzur (sakit, musafir, hamil, menyusu) berterusan sampai Ramadan seterusnya: isi dalam Ubah. Sahkan dan bayar di laman zakat negeri.</p>
       ${kd[2] ? `<a class="lnk" href="${kd[2]}" target="_blank" rel="noopener" style="align-self:flex-start">Bayar di laman zakat ${esc(kd[0])} ↗</a>` : ''}</section>`;
-    return skyHead('Puasa', 'Tahun ' + (hy || '') + 'H · peribadi') + baki + tl +
-      `<div class="box"><div class="row" style="min-height:0"><button class="btn ghost" data-act="pm" data-n="-1" aria-label="Bulan sebelum">‹</button><span class="lbl grow" style="text-align:center">${H.MM[mo]} ${y}</span><button class="btn ghost" data-act="pm" data-n="1" aria-label="Bulan selepas">›</button></div>
-        <div class="dots">${g}</div>
-        <div class="legend"><span><i class="k-g"></i>Ganti</span><span><i class="k-on"></i>Sunat / lain</span><span><i class="k-pl"></i>Jadual ganti</span></div>
-        <p class="sm">Tekan tarikh, pilih Ganti Ramadan: baki di atas turun satu.</p></div>` + fid +
+    const mg = S.pv === 'minggu';
+    return skyHead('Puasa', 'Tahun ' + (hy || '') + 'H · peribadi') + pHariIni(doc, stk) +
+      `<section class="box kaca"><div class="pseg"><button class="${mg ? '' : 'on'}" data-act="pv" data-v="bulan" aria-pressed="${!mg}">Bulan</button><button class="${mg ? 'on' : ''}" data-act="pv" data-v="minggu" aria-pressed="${mg}">Minggu</button></div>${mg ? pMinggu(doc, stk, pelan) : bulan}</section>` + baki + tl + fid +
       `<details class="box"><summary class="lbl">Pecahan tahun ${hy || ''}H (kau sahaja nampak) · ${nPec} hari</summary>${Object.keys(pec).length ? Object.keys(pec).sort().map(x => `<div class="row"><span class="grow ttl">${esc(x === 'Ganti' ? 'Ganti Ramadan' : x)}</span><span class="sm num">${pec[x]}</span></div>`).join('') : '<p class="sm">Belum ada puasa ditanda tahun ni.</p>'}</details>`;
   }
 
@@ -706,14 +776,14 @@
         <button class="btn ghost" data-act="naik" data-k="${esc(r.k)}" ${j ? '' : 'disabled style="opacity:.3"'} aria-label="Naik">↑</button><span class="ck ${tk[r.k] ? 'on' : ''}">${tk[r.k] ? '✓' : ''}</span></div>`).join('')}</div></div>`;
   }
   function shPDay(o) {
-    const cur = puasaDoc().d[o.d], auto = puasaJenis(o.d), d = pd(o.d), k = gantiKira();
+    const doc = puasaDoc(), cur = doc.d[o.d] || (doc.r || {})[o.d], auto = puasaJenis(o.d), d = pd(o.d), k = gantiKira();
     const pelan = k.jum && gantiJadual(k).tarikh.some(x => ymd(x) === o.d);
     const types = Array.from(new Set(k.jum || cur === 'Ganti' ? ['Ganti', auto, 'Enam Syawal', 'Nazar', 'Lain-lain'] : [auto, 'Ganti', 'Enam Syawal', 'Nazar', 'Lain-lain'])).filter(t => t !== 'Ganti' || bolehGanti(d) || cur === 'Ganti');
     const nota = t => t !== 'Ganti' ? '' : `<br><span class="sm">${pelan ? 'tarikh ni dalam jadual ganti · ' : ''}${k.jum ? 'baki ' + k.jum + ' hari' : 'tolak baki puasa belum ganti'}</span>`;
     return `<div class="in">${head(d.getDate() + ' ' + H.MM[d.getMonth()], H.DD[d.getDay()] + ' · ' + H.fmtH(H.hij(d)))}<div class="box"><span class="lbl">Puasa apa?</span>
       ${types.map(t => `<button class="row" data-act="pSet" data-d="${o.d}" data-j="${esc(t)}"><span class="grow ttl"${t === 'Ganti' && k.jum ? ' style="color:var(--sky)"' : ''}>${esc(t === 'Ganti' ? 'Ganti Ramadan' : t)}${nota(t)}</span><span class="ck ${cur === t ? 'on' : ''}">${cur === t ? '✓' : ''}</span></button>`).join('')}</div>
-      ${types.includes('Ganti') ? '<p class="sm">Buang tanda Ganti = baki naik semula. Ganti pada tarikh luar jadual pun dikira; jadual disusun semula.</p>' : '<p class="sm">Tarikh ni tak boleh dikira puasa ganti.</p>'}
-      ${cur ? `<button class="btn warn wide" data-act="pSet" data-d="${o.d}" data-j="">Buang tanda puasa</button>` : ''}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+      ${types.includes('Ganti') ? '<p class="sm">' + (o.d > today() ? 'Baki ganti turun bila kau tekan Puasa pada hari tu. ' : 'Buang tanda Ganti = baki naik semula. ') + 'Ganti pada tarikh luar jadual pun dikira; jadual disusun semula.</p>' : '<p class="sm">Tarikh ni tak boleh dikira puasa ganti.</p>'}
+      ${stPuasa(doc, o.d) ? `<button class="btn warn wide" data-act="pSet" data-d="${o.d}" data-j="">Buang tanda puasa</button>` : ''}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
   }
   /* helaian Ubah baki: nilai dalam S.sheet.o sampai tekan Simpan */
   function shGanti(o) {
@@ -867,9 +937,9 @@
     zonSet(el) { DB.merge('priv/' + S.uid + '/set', { zon: el.dataset.z }); W.gagal = ''; closeSheet(); toast('Zon ' + el.dataset.z + ' dipilih'); },
     tick(el) { const d = tickDoc(), k = el.dataset.k; if (d.k[k]) delete d.k[k]; else d.k[k] = 1; DB.put('priv/' + S.uid + '/tick-' + today(), d); },
     puasaHari() {
-      const on = !!puasaDoc().d[today()]; setPuasa(today(), on ? '' : puasaJenis(today())); toast(on ? 'Tanda puasa dibuang' : 'Ditanda berpuasa hari ini');
+      const on = !!puasaDoc().d[today()], akan = jenisAsal(today()); setPuasa(today(), on ? '' : akan || puasaJenis(today())); toast(on ? 'Tanda puasa dibuang' : 'Ditanda berpuasa hari ini');
       // ada baki ganti dan hari ni boleh diganti: buka helaian "Puasa apa?" (sama macam kalendar tab Puasa) supaya boleh pilih Ganti Ramadan
-      if (!on && gantiKira().jum && bolehGanti(pd(today()))) openSheet('pday', { d: today() });
+      if (!on && !akan && gantiKira().jum && bolehGanti(pd(today()))) openSheet('pday', { d: today() });
     },
     entry(el) { openSheet('entry', { k: el.dataset.k }); },
     rmEntry(el) { setTl(tl => tl.filter(e => e.k !== el.dataset.k)); closeSheet(); toast('Dibuang dari garis masa'); },
@@ -1041,11 +1111,26 @@
       DB.put(priv('musafir'), catatan);
     },
     /* puasa, hari penting */
-    pm(el) { const m = S.pm || new Date(); S.pm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); render(); },
-    pDay(el) { openSheet('pday', { d: el.dataset.d }); },
+    pm(el) { const m = S.pm || new Date(); S.pm = new Date(m.getFullYear(), m.getMonth() + (+el.dataset.n), 1); S.pd = ymd(S.pm).slice(0, 7) === today().slice(0, 7) ? today() : ymd(S.pm); render(); },
+    pw(el) { S.pw = (S.pw || 0) + Number(el.dataset.n); render(); },
+    pv(el) { S.pv = el.dataset.v; render(); },
+    pDay(el) { S.pd = el.dataset.d; render(); $('#p-aksi')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+    pJenis(el) { openSheet('pday', { d: el.dataset.d }); },
+    pBuat(el) {
+      const x = el.dataset.d, st = el.dataset.s;
+      if (st === 'puasa' && x === today()) { if (!puasaDoc().d[x]) A.puasaHari(); return; }
+      const doc = puasaDoc(), lama = doc.d[x], akan = jenisAsal(x), k = gantiKira();
+      const jenis = st === 'batal' ? '' : akan || (st === 'plan' && k.jum && gantiJadual(k).tarikh.some(d => ymd(d) === x) ? 'Ganti' : puasaJenis(x));
+      tandaPuasa(x, st, jenis);
+      const k2 = gantiKira();
+      toast(st === 'plan' ? 'Akan puasa: ' + namaJenis(jenis) : st === 'batal' ? 'Ditanda tak jadi puasa' + (lama === 'Ganti' && k2.jum > k.jum ? ' · baki ganti ' + k2.jum + ' hari' : '') : 'Ditanda berpuasa' + (jenis === 'Ganti' && k2.jum < k.jum ? ' · tinggal ' + k2.jum + ' hari ganti' : ''));
+      if (st === 'puasa' && !akan && k.jum && bolehGanti(pd(x))) openSheet('pday', { d: x });
+    },
     pSet(el) {
       const lama = puasaDoc().d[el.dataset.d], baru = el.dataset.j, sebelum = gantiKira().jum;
-      setPuasa(el.dataset.d, baru); closeSheet();
+      const plan = el.dataset.d > today() || stPuasa(puasaDoc(), el.dataset.d) === 'plan';   // tukar jenis rancangan = kekal rancangan, baki belum turun
+      tandaPuasa(el.dataset.d, !baru ? '' : plan ? 'plan' : 'puasa', baru); closeSheet();
+      if (plan) { if (baru) toast('Akan puasa: ' + namaJenis(baru)); return; }
       if (lama !== 'Ganti' && baru !== 'Ganti') return;
       const k = gantiKira();
       if (baru === 'Ganti' && lama !== 'Ganti') toast(k.jum < sebelum ? 'Ganti ditanda · tinggal ' + k.jum + ' hari' : 'Ganti ditanda');
@@ -1136,6 +1221,37 @@
   }
   document.addEventListener('visibilitychange', kemasLangit);
   setInterval(kemasLangit, 60000);
+  /* pop up imsak (7 Dis 2026, Mira): hari yang ditanda puasa / akan puasa sahaja, hanya masa app terbuka (tiada notifikasi).
+     15, 10, 5 minit: hilang sendiri selepas 3 saat. Masuk imsak (sampai Subuh): kekal sampai ditekan. Setiap satu keluar sekali sehari (DB.ls 'imsakPop'). */
+  let popT = 0, bukaLama = '';
+  const popTutup = () => { clearTimeout(popT); const e = $('#imsak'); if (e) e.remove(); };
+  function popBuka(n, w) {
+    popTutup();
+    const e = document.createElement('div'); e.id = 'imsak'; e.className = 'imsak'; e.setAttribute('role', n ? 'status' : 'alertdialog'); e.setAttribute('aria-label', 'Peringatan imsak');
+    e.innerHTML = n ? `<div><h3>Imsak dah dekat</h3><strong>${n}</strong><p>minit lagi, pukul ${fmtTm(w.imsak)}</p><i></i></div>`
+      : `<div><h3>Dah masuk waktu imsak</h3><strong>${fmtTm(w.imsak).split(' ')[0]}</strong><p>Subuh pukul ${fmtTm(w.subuh)}</p><button class="kb big">Okay, tutup</button></div>`;
+    document.body.appendChild(e);
+    if (n) popT = setTimeout(popTutup, 3000);
+    else { const b = e.querySelector('button'); b.onclick = () => { DB.ls.set('imsakPop', { d: S.uid + today(), n: [15, 10, 5, 0] }); popTutup(); }; b.focus(); }
+  }
+  function semakImsak() {
+    if (document.visibilityState !== 'visible') return;
+    if (!S.uid || $('#tabbar').hidden) return popTutup();
+    const x = today(), kini = x + dahBuka(x);
+    if (kini !== bukaLama) { const mula = !bukaLama; bukaLama = kini; if (!mula && S.tab === 'puasa') render(); }   // masuk Maghrib / hari baru: butang hijau jadi sticker
+    const doc = puasaDoc(); if (!doc.d[x] && !(doc.r || {})[x]) return popTutup();
+    const w = waktuHari(); if (!w) return;
+    const p = DB.ls.get('waktu', { p: [] }).p.find(q => q.day === myNow().day); if (!p) return;
+    const im = p.imsak || p.fajr - 600, saat = Date.now() / 1000, baki = im - saat;
+    const n = baki <= 0 ? (saat < p.fajr ? 0 : -1) : [15, 10, 5].find(m => baki <= m * 60 && baki > m * 60 - 60) ?? -1;
+    if (n < 0) return;
+    const l = DB.ls.get('imsakPop', null), ada = l && l.d === S.uid + x ? l.n : [];
+    if (ada.includes(n)) return;
+    if (!n) { if (!$('#imsak button')) popBuka(0, w); return; }     // ditanda dah keluar hanya bila Mira tekan tutup
+    DB.ls.set('imsakPop', { d: S.uid + x, n: ada.concat(n) }); popBuka(n, w);
+  }
+  setInterval(semakImsak, 2000);
+  document.addEventListener('visibilitychange', semakImsak);
   if (DB.auth.hasKod()) S.gate = 'pilih';
   DB.on(render);
   /* kunci zoom (Mira, 5 Dis 2026): iPhone abaikan user-scalable=no, jadi sekat pinch dan tekan dua kali di sini */
