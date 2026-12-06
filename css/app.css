@@ -308,3 +308,47 @@ details.box summary{cursor:pointer;list-style-position:inside;min-height:24px}
 .fw{font-size:13px}.fw b{font-size:15px}
 html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:manipulation}
 .versi{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 20px;border-radius:16px;background:linear-gradient(145deg,#f3d58a,#c99a3a);color:#10172e;font-size:12px;box-shadow:0 8px 24px #0006;min-height:48px}.versi b{font-size:14px}
+
+/* ---------- Murajaah (6 Dis 2026, js/murajaah.js) ---------- */
+@font-face{font-family:"KFGQPC Hafs";src:url("../data/mushaf/hafs.ttf") format("truetype");font-display:swap}
+.mq{font-family:"KFGQPC Hafs",var(--arab);direction:rtl;text-align:center;font-size:calc(27px*var(--asize));line-height:2.05;color:var(--ink)}
+.mq-n{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 4px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-size:15px;line-height:1;vertical-align:middle}
+.mq-dim{opacity:.45;font-size:calc(21px*var(--asize))}
+.mq-card{gap:6px;text-align:center}
+.mq-card .lbl{text-align:center}
+.mq-awal{font-family:var(--display);font-size:26px;color:var(--pine);padding:10px 0}
+.mq-hint{border:1px dashed var(--pine);border-radius:14px;padding:6px 10px}
+.mq-ans{border-top:1px solid var(--line);padding-top:8px}
+.mq-sm{font-family:"KFGQPC Hafs",var(--arab);font-size:17px;color:var(--brass)}
+.mq-line{font-size:20px;text-align:right;line-height:1.8}
+.mj .bar{margin:2px 0 4px}
+.mj-rate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mj-rate button{border-radius:14px;padding:13px 4px;font-weight:700;font-size:13.5px;text-align:center;border:1px solid var(--line)}
+.mj-rate button:nth-child(1){background:var(--sky-soft);color:var(--sky);border-color:var(--sky)}
+.mj-rate button:nth-child(2){background:var(--brass-soft);color:var(--brass);border-color:var(--brass)}
+.mj-rate button:nth-child(3){background:var(--rose-soft);color:var(--rose);border-color:var(--rose)}
+.mj-opts{display:flex;flex-direction:column;gap:8px}
+.mj-opts button{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:11px 14px;font-weight:600;min-height:50px}
+.mj-opts button.ok,.mj-book button.ok{border-color:var(--sky);background:var(--sky-soft);color:var(--sky)}
+.mj-opts button.no,.mj-book button.no{border-color:var(--rose);background:var(--rose-soft);color:var(--rose)}
+.mj-fb{font-size:14px;font-weight:600;text-align:center}.mj-fb.ok{color:var(--sky)}.mj-fb.no{color:var(--rose)}
+.mj-book{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:2px solid var(--pine);border-radius:16px;padding:8px;background:var(--paper)}
+.mj-book>div{display:flex;flex-direction:column;gap:8px;text-align:center}
+.mj-book b{font-size:11px;font-weight:700;color:var(--mute);letter-spacing:.06em}
+.mj-book button{min-height:96px;border:1px solid var(--line);border-radius:10px;font-weight:700;color:var(--mute);background:repeating-linear-gradient(var(--paper) 0 12px,var(--line) 12px 13px)}
+.mj-done{align-items:center;text-align:center;gap:8px;padding:22px 14px}
+.mj-big{font-family:var(--display);font-size:56px;line-height:1;color:var(--pine)}
+.box .tog{--on-pine:var(--pine)}.box .tog.on::after{background:var(--bg)}
+.btn.mini{padding:6px 11px;font-size:12px}
+.in-sel,.in-num{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:9px 10px;font-size:16px;min-height:44px}
+.in-sel{width:100%;appearance:auto}.in-num{width:84px}
+.mj-n{gap:6px}
+/* muka surat mushaf */
+.mp{background:#fbf5e4;color:#1b1406;border:6px double #b98a34;border-radius:6px;padding:12px 10px 8px;display:flex;flex-direction:column;gap:1px}
+.mp-l{font-family:"KFGQPC Hafs",var(--arab);direction:rtl;font-size:clamp(14px,4.2vw,21px);line-height:1.95;text-align:justify;text-align-last:justify;white-space:nowrap;overflow:hidden}
+.mp-l.mp-c,.mp-b{text-align-last:center;text-align:center}
+.mp-on{background:#f3cf73;border-radius:4px;box-shadow:0 0 0 2px #f3cf73}
+.mp-h{display:flex;justify-content:center;padding:3px 0}
+.mp-h span{font-family:"KFGQPC Hafs",var(--arab);font-size:clamp(14px,4vw,19px);border:1.5px solid #b98a34;border-radius:999px;padding:0 22px;background:#f1e2b8}
+.mp-12 .mp-l{text-align-last:center}
+.mp-no{text-align:center;font-size:13px;color:#7b5a1d;padding-top:4px}
