@@ -26,6 +26,9 @@
   const UTAMA = 5;
   const sistemGelap = matchMedia('(prefers-color-scheme: dark)');
   const mode = () => DB.ls.get('mode', sistemGelap.matches ? 'gelap' : 'cerah');
+  /* saiz tulisan Arab (zoom skrin dikunci): 3 langkah, disimpan dalam phone macam mod (DB.ls 'asize' = 0 | 1 | 2), dipilih dalam Profil. CSS: --asize */
+  const ASIZE = [[1, 'Biasa'], [1.2, 'Besar'], [1.4, 'Lebih besar']];
+  const asize = () => { const i = +DB.ls.get('asize', 0) || 0; return ASIZE[i] ? i : 0; };
   const tabBtn = ([id, nama]) => `<button class="${id === S.tab ? 'on' : ''}" data-act="tab" data-t="${id}" aria-label="${nama}" ${id === S.tab ? 'aria-current="page"' : ''}><svg class="ic"><use href="#i-${id}"/></svg><b>${nama}</b></button>`;
   const skyArt = '<svg class="skyart" viewBox="0 0 230 115" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M159 15a28 28 0 1 0 24 39 28 28 0 0 1-24-39Z" fill="#ffd792"/><path d="M106 28v12m-6-6h12m88 0v14m-7-7h14m-36 30v9m-4-4h8" stroke="#ffe5ae"/><path d="M31 105q94-51 199-20M59 115q80-40 171-20" stroke="#ffd792" opacity=".35" fill="none"/></svg>';
   const SURAH = { 1: 'Al-Fatihah', 18: 'Al-Kahfi', 32: 'As-Sajdah', 36: 'Yasin', 56: 'Al-Waqi\'ah', 67: 'Al-Mulk', 93: 'Ad-Dhuha', 94: 'Asy-Syarh', 95: 'At-Tin', 96: 'Al-\'Alaq', 97: 'Al-Qadr', 98: 'Al-Bayyinah', 99: 'Az-Zalzalah', 100: 'Al-\'Adiyat', 101: 'Al-Qari\'ah', 102: 'At-Takathur', 103: 'Al-\'Asr', 104: 'Al-Humazah', 105: 'Al-Fil', 106: 'Quraisy', 107: 'Al-Ma\'un', 108: 'Al-Kauthar', 109: 'Al-Kafirun', 110: 'An-Nasr', 111: 'Al-Masad', 112: 'Al-Ikhlas', 113: 'Al-Falaq', 114: 'An-Nas' };
@@ -165,6 +168,8 @@
      simpan (tak dikira lagi), hamil, tua, uz: hari lewat kerana uzur berterusan (tiada fidyah lewat), flG / flN: hari fidyah lewat
      yang dah wajib masa simpan (gandaan hidup / tutup), jd: 'ik' | 'hm' | 'any', ng: 'sel' | 'wp' | 'lain', br, kadar, ganda: 0/1 }
      Baki = asas tolak tanda 'Ganti' baru (mana-mana tarikh, selain gs; ganti tolak baki lewat dulu). Fidyah yang dah wajib TAK turun bila diganti.
+     Tarikh dalam gs yang tandanya DIBUANG selepas simpan = baki naik semula satu (masuk baki lewat kalau L > 0, kalau tidak baki Ramadan th);
+     hari fidyah yang dah wajib (flG / flN) tak disentuh. gs wujud = baki pernah disimpan (dokumen tetapan kadar sahaja tiada gs).
      Mazhab Syafie: lewat melepasi Ramadan seterusnya tanpa uzur = ganti + fidyah, berganda ikut tahun (ganti tak berganda);
      hamil / menyusu risau anak = ganti + fidyah; tua / sakit tiada harapan sembuh = fidyah sahaja; uzur berterusan = tiada fidyah lewat (Mufti WP). */
   const gantiDoc = () => DB.get('priv/' + S.uid + '/ganti');
@@ -190,8 +195,9 @@
   function gantiKira() {
     const g = gantiDoc() || {}, kini0 = thKini(), th = g.th || kini0, lewatTh = Math.max(0, kini0 - th);
     const lama = new Set(g.gs || []), baru = g.gs ? tandaGanti().filter(x => !lama.has(x)) : [];
+    const pd0 = puasaDoc().d, balik = (g.gk || []).filter(x => pd0[x] !== 'Ganti').length;   // gk = tanda yang PERNAH ditolak dari baki; dibuang selepas simpan = baki naik semula (rekod Ganti lama sebelum baki diisi tak dikira)
     const kira = b => baru.filter(x => x < b).length;   // tanda Ganti baru bertarikh sebelum b
-    const guna = baru.length, L = g.L || 0, C = g.C || 0;
+    const L0 = g.L || 0, guna = baru.length, L = L0 + (L0 ? balik : 0), C = (g.C || 0) + (L0 ? 0 : balik);
     const lewatL = Math.max(0, L - guna), kiniC = Math.max(0, C - Math.max(0, guna - L));
     const lewat = lewatL + (lewatTh ? kiniC : 0), kini = lewatTh ? 0 : kiniC, jum = lewat + kini;
     const ng = KADAR[g.ng] ? g.ng : 'sel', senarai = KADAR[ng][1];
@@ -200,10 +206,10 @@
     /* hari fidyah lewat: yang dah wajib masa simpan + setiap Ramadan yang masuk sejak itu (baki yang belum diganti pada 1 Ramadan tu) */
     let rollG = 0; for (let i = 1; i <= lewatTh; i++) rollG += Math.max(0, L + C - kira(ymd(mulaRamadanY(th + i))));
     const rollN = lewatTh ? Math.max(0, C - Math.max(0, kira(ymd(mulaRamadanY(th + 1))) - L)) : 0;
-    const fl = { G: (g.flG ?? L) + rollG, N: (g.flN ?? L) + rollN };
+    const fl = { G: (g.flG ?? L0) + rollG, N: (g.flN ?? L0) + rollN };
     const hariFid = Math.max(0, (ganda ? fl.G : fl.N) - (g.uz || 0)) + (g.hamil || 0) + (g.tua || 0);
     const tambah = kini + (ganda ? lewat : 0);       // hari yang kena fidyah (lagi) kalau masih tinggal bila Ramadan masuk
-    return { ada: !!gantiDoc(), g, th, lewatTh, lewat, kini, jum, asal: L + C, dah: Math.max(0, Math.min(L + C, guna)), ng, br, kadar, ganda, fl,
+    return { ada: !!g.gs, g, th, lewatTh, lewat, kini, jum, asal: L + C, dah: Math.max(0, Math.min(L + C, guna)), ng, br, kadar, ganda, fl,
       hariLewat: Math.max(0, (ganda ? fl.G : fl.N) - (g.uz || 0)), fidWajib: hariFid * kadar, tambah, fidTambah: tambah * kadar,
       akhir: mulaRamadanY(kini0 + 1), jd: g.jd || 'ik', hamil: g.hamil || 0, tua: g.tua || 0, uz: g.uz || 0 };
   }
@@ -227,9 +233,10 @@
   /* simpan baki baru. o: { L, C, th, hamil, tua, uz, jd } = baki yang dipaparkan. Hari fidyah lewat yang dah wajib dibawa ke depan;
      tambah / kurang baki lewat = tambah / kurang hari fidyah lewat. bayar: fidyah ditanda dah dibayar (kosongkan). */
   function gantiSimpan(o, bayar) {
-    const k = gantiKira(), beza = o.L - k.lewat;
+    const k = gantiKira(), beza = o.L - k.lewat, kini = tandaGanti(), lama = new Set(k.g.gs || []), gk0 = new Set(k.g.gk || []);
+    const gk = kini.filter(x => gk0.has(x) || (k.g.gs && !lama.has(x)));   // tanda yang dah ditolak dari baki (baru sejak simpan lepas + yang lama masih bertanda)
     DB.put('priv/' + S.uid + '/ganti', Object.assign({}, k.g, {
-      L: o.L, C: o.C, th: o.th, hamil: o.hamil, tua: o.tua, uz: Math.min(o.uz || 0, o.L), jd: o.jd, gs: tandaGanti(),
+      L: o.L, C: o.C, th: o.th, hamil: o.hamil, tua: o.tua, uz: Math.min(o.uz || 0, o.L), jd: o.jd, gs: kini, gk,
       flG: bayar ? 0 : Math.max(0, (k.ada ? k.fl.G : 0) + beza), flN: bayar ? 0 : Math.max(0, (k.ada ? k.fl.N : 0) + beza)
     }));
   }
@@ -343,9 +350,9 @@
 
   /* baris bawah togol puasa di Home: baki ganti + jalan pintas ke tab Puasa */
   function homeGanti() {
-    const k = gantiKira(), j = k.jum ? gantiJadual(k) : null, nx = j && j.tarikh[0];
+    const k = gantiKira(), j = k.jum ? gantiJadual(k) : null, nx = j && j.tarikh[0], siap = k.ada && k.asal > 0;   // "siap" hanya kalau memang pernah ada baki
     const kiri = k.jum ? `<span class="c num">${k.jum}</span><span class="grow">hari belum ganti<br><span class="sm">${j.hari} hari ke Ramadan${nx ? ' · seterusnya ' + H.DD[nx.getDay()] + ' ' + nx.getDate() + ' ' + H.MM[nx.getMonth()].slice(0, 3) : ''}</span></span>`
-      : `<span class="grow">${k.ada ? 'Ganti siap ✓' : 'Puasa ganti dan fidyah'}<br><span class="sm">${k.ada ? 'Tiada puasa belum ganti' : 'Rekod baki dan jadual ganti'}</span></span>`;
+      : `<span class="grow">${siap ? 'Ganti siap ✓' : 'Puasa ganti dan fidyah'}<br><span class="sm">${siap ? 'Tiada puasa belum ganti' : k.ada ? 'Tiada baki ganti' : 'Rekod baki dan jadual ganti'}</span></span>`;
     return `<button class="gw-p" data-act="tab" data-t="puasa">${kiri}<b class="go2">Tab Puasa ›</b></button>`;
   }
 
@@ -550,7 +557,7 @@
         <div class="row gj"><span class="lbl grow">Jadual cadangan</span><button class="lnk" data-act="gJd">${JADUAL[k.jd]} ▾</button></div>
         <div class="gts">${tiles}</div>
         <p class="sm">Tarikh yang terlepas (haid, sakit, sibuk) dianjak sendiri ke ${k.jd === 'any' ? 'hari' : JADUAL[k.jd]} seterusnya. Kalau tak cukup hari, status jadi Perlu laju dan jadual guna hari lain.</p></section>`;
-    } else if (k.ada) tl = `<section class="box"><div class="row" style="min-height:0"><span class="lbl grow">Ganti sebelum Ramadan</span><span class="tag h">Siap ✓</span></div><p class="sm">Semua puasa dah diganti. Alhamdulillah.</p></section>`;
+    } else if (k.ada && k.asal) tl = `<section class="box"><div class="row" style="min-height:0"><span class="lbl grow">Ganti sebelum Ramadan</span><span class="tag h">Siap ✓</span></div><p class="sm">Semua puasa dah diganti. Alhamdulillah.</p></section>`;
     /* fidyah */
     const kd = KADAR[k.ng], tA = '1 Ramadan (' + tgl(k.akhir) + ' ' + k.akhir.getFullYear() + ')';
     const pecahWajib = [k.hariLewat ? k.hariLewat + ' hari lewat' + (k.ganda && k.lewatTh ? ' (termasuk gandaan)' : '') : '', k.hamil ? k.hamil + ' hari hamil / menyusu' : '', k.tua ? k.tua + ' hari tak mampu kekal' : ''].filter(Boolean).join(', ');
@@ -753,7 +760,10 @@
       (Q.zon ? Object.keys(by).map(n => `<div class="box"><span class="lbl">${esc(n)}</span>${by[n].map(x => `<button class="row" data-act="zonSet" data-z="${esc(x[0])}"><span class="grow"><span class="ttl">${esc(x[2])}</span><br><span class="sm">${esc(x[0])}</span></span><span class="ck ${x[0] === z ? 'on' : ''}">${x[0] === z ? '✓' : ''}</span></button>`).join('')}</div>`).join('')
         : '<p class="empty">Senarai zon tak dapat dimuatkan.</p>') + '</div>';
   }
-  const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}<button class="btn ghost wide" data-act="tutup">Tutup</button><p class="sm" style="text-align:center">Versi ${esc(window.JI_CONFIG.version)}</p></div>`;
+  const shProfil = () => `<div class="in">${head('Profil', 'Ubah bila-bila')}${profForm(me())}
+      <div class="box"><span class="lbl">Saiz tulisan Arab (phone ni sahaja)</span><div class="seg">${ASIZE.map((a, i) => `<button class="${i === asize() ? 'on' : ''}" data-act="asize" data-n="${i}">${a[1]}</button>`).join('')}</div>
+        ${Q.ayat && Q.ayat['1:1'] ? `<div class="arab" style="text-align:center">${esc(Q.ayat['1:1'].ar)}</div>` : ''}</div>
+      <button class="btn ghost wide" data-act="tutup">Tutup</button><p class="sm" style="text-align:center">Versi ${esc(window.JI_CONFIG.version)}</p></div>`;
   const SH = { lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon, ...MJ.sheets, ...AK.sheets };
   /* audio ayat demi ayat (everyayah.com, Alafasy) */
   const AU = new Audio(); let auLeft = 0;
@@ -769,6 +779,7 @@
   function render() {
     const app = $('#app'), tb = $('#tabbar'), sh = $('#sheet');
     document.documentElement.dataset.mode = mode();
+    document.documentElement.style.setProperty('--asize', ASIZE[asize()][0]);
     $('meta[name="theme-color"]').content = mode() === 'gelap' ? '#10172e' : '#fffbf2';
     document.documentElement.setAttribute('data-lang', DB.ls.get('lang', 'bm'));
     S.uid = DB.auth.uid();
@@ -801,6 +812,10 @@
   const A = {
     tab(el) { S.tab = el.dataset.t; S.fam = ''; S.open = ''; S.panduan = ''; window.scrollTo(0, 0); closeSheet(); },
     mode() { DB.ls.set('mode', mode() === 'gelap' ? 'cerah' : 'gelap'); render(); },
+    asize(el) {   // Profil ialah borang (tak dilukis semula supaya taipan tak hilang): tukar terus pada halaman
+      DB.ls.set('asize', +el.dataset.n || 0); document.documentElement.style.setProperty('--asize', ASIZE[asize()][0]);
+      el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el));
+    },
     lagi() { openSheet('lagi'); },
     tutup() { closeSheet(); },
     /* pintu masuk */
@@ -851,7 +866,11 @@
     zonPilih() { openSheet('zon'); },
     zonSet(el) { DB.merge('priv/' + S.uid + '/set', { zon: el.dataset.z }); W.gagal = ''; closeSheet(); toast('Zon ' + el.dataset.z + ' dipilih'); },
     tick(el) { const d = tickDoc(), k = el.dataset.k; if (d.k[k]) delete d.k[k]; else d.k[k] = 1; DB.put('priv/' + S.uid + '/tick-' + today(), d); },
-    puasaHari() { const on = !!puasaDoc().d[today()]; setPuasa(today(), on ? '' : puasaJenis(today())); toast(on ? 'Tanda puasa dibuang' : 'Ditanda berpuasa hari ini'); },
+    puasaHari() {
+      const on = !!puasaDoc().d[today()]; setPuasa(today(), on ? '' : puasaJenis(today())); toast(on ? 'Tanda puasa dibuang' : 'Ditanda berpuasa hari ini');
+      // ada baki ganti dan hari ni boleh diganti: buka helaian "Puasa apa?" (sama macam kalendar tab Puasa) supaya boleh pilih Ganti Ramadan
+      if (!on && gantiKira().jum && bolehGanti(pd(today()))) openSheet('pday', { d: today() });
+    },
     entry(el) { openSheet('entry', { k: el.dataset.k }); },
     rmEntry(el) { setTl(tl => tl.filter(e => e.k !== el.dataset.k)); closeSheet(); toast('Dibuang dari garis masa'); },
     addCustom() { openSheet('add', {}); },
@@ -1147,7 +1166,11 @@
       b.innerHTML = '<b>Versi baru ada</b><span>Tekan untuk kemaskini</span>';
       b.onclick = async () => {
         b.disabled = true; b.querySelector('span').textContent = 'Mengemaskini…';
-        try { const r = await navigator.serviceWorker?.getRegistrations?.(); await Promise.all((r || []).map(x => x.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {}
+        // cache mushaf (ji-mushaf-*) kekal: data tak berubah, Murajaah dan Mod Kanak-kanak perlukannya bila offline
+        // app ni SAHAJA: Home Syafiq kongsi domain miracikcit.github.io, jadi cache hs-* dan service worker dia jangan disentuh (semakan Codex 6 Dis)
+        try { const asas = new URL('./', location.href).href, r = await navigator.serviceWorker?.getRegistrations?.(); await Promise.all((r || []).filter(x => String(x.scope).startsWith(asas)).map(x => x.unregister()));
+          const ks = (await caches.keys()).filter(k => k.startsWith('ji-') && !k.startsWith('ji-mushaf-')), m = await caches.open('ji-mushaf-1');
+          for (const k of ks) { try { const c = await caches.open(k); for (const q of await c.keys()) if (q.url.includes('/data/mushaf/') && !(await m.match(q, { ignoreSearch: true }))) { const x = await c.match(q); if (x) await m.put(q, x); } } catch (e) {} await caches.delete(k); } } catch (e) {}
         location.replace(location.pathname + '?v=' + v);
       };
       document.body.appendChild(b);

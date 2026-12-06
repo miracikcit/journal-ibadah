@@ -19,21 +19,34 @@ window.JIMurajaah = function (C) {
   const sinfo = n => M.idx && M.idx.s[n - 1];
 
   /* ---------- muat data ---------- */
-  function loadIdx() { if (M.idx || M.li) return M.li; return (M.li = fetch('data/mushaf/index.json').then(r => { if (!r.ok) throw new Error('idx'); return r.json(); }).then(j => { M.idx = j; render(); return j; }).catch(e => { M.li = null; throw e; })); }
+  function loadIdx() {
+    if (M.idx || M.li) return M.li;
+    const kb = fetch('data/mushaf/kembar.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}));   // tiada = teka surah macam biasa
+    return (M.li = fetch('data/mushaf/index.json').then(r => { if (!r.ok) throw new Error('idx'); return r.json(); }).then(j => kb.then(k => { M.kb = k; M.idx = j; render(); return j; })).catch(e => { M.li = null; throw e; }));
+  }
   function loadS(n) { if (M.s[n]) return Promise.resolve(M.s[n]); return fetch('data/mushaf/' + n + '.json').then(r => { if (!r.ok) throw new Error('surah'); return r.json(); }).then(j => (M.s[n] = j.a)); }
   function loadP(p) { if (M.p[p]) return Promise.resolve(M.p[p]); return fetch('data/mushaf/p/' + p + '.json').then(r => r.json()).then(j => (M.p[p] = j.l)); }
   const ay = (s, a) => (M.s[s] || [])[a - 1];   // [teks, ms, baris]
+  /* ayat kembar: teks sama dalam surah lain (data/mushaf/kembar.json, dibina tools/bina_kembar.py). Teka surah: surah kembar pun betul, dan tak jadi pilihan salah */
+  const kembar = (s, a) => (M.kb || {})[key(s, a)] || [];
+  const kata1 = t => String(t || '').split(' ').find(w => /\p{L}/u.test(w)) || '';   // perkataan pertama; langkau tanda rubu' hizb (U+06DE) di awal ayat
 
   /* ---------- skop soalan ---------- */
+  /* item separa surah dalam tab Hafalan (RAK.sunat, app.js): [surah, dari, hingga, nama]. Soalan kekal DALAM julat:
+     ayat pertama julat ditanya dengan nama (bukan sambung ayat sebelumnya yang tak dihafal), dan tak masuk "Awal surah". */
+  const SEPARA = { 'a2-255': [2, 255, 255, 'Ayat Kursi'], 'a2-285': [2, 285, 286, 'Dua ayat akhir Al-Baqarah'] };
   function hafalRanges() {           // dari tanda "Hafal" tab Hafalan
     const st = (DB.get('priv/' + S.uid + '/haf') || { s: {} }).s, r = [];
     Object.keys(st).filter(k => st[k] === 'hafal').forEach(k => {
       if (k[0] === 's') { const n = +k.slice(1); if (sinfo(n)) r.push([n, 1, sinfo(n).c]); }
-      else if (k === 'a2-255') r.push([2, 255, 255]);
-      else if (k === 'a2-285') r.push([2, 285, 286]);
+      else if (SEPARA[k]) r.push(SEPARA[k]);
     });
     return r;
   }
+  const hafalPenuh = () => hafalRanges().filter(r => r[1] === 1);   // surah penuh sahaja
+  /* soalan untuk ayat jawapan t: { s, a: t - 1 }; dalam julat separa sp: + lo (ayat pertama julat) dan nm (nama julat) */
+  const soal = (s, t, sp) => { const x = sp.find(r => r[0] === s && t >= r[1] && t <= r[2]); return x ? { s, a: t - 1, lo: x[1], nm: x[3] } : { s, a: t - 1 }; };
+  const bernama = q => q.a === 0 || (!!q.lo && q.a < q.lo);   // soalan yang dah sebut nama surah (awal surah / awal julat separa)
   function ranges(set) {             // senarai [surah, ayat dari, ayat hingga]
     const I = M.idx.s;
     if (set.mod === 'hafal') return hafalRanges();
@@ -47,7 +60,7 @@ window.JIMurajaah = function (C) {
       return r;
     }
     if (set.mod === 'ms') return I.filter(x => x.p1 >= set.p0 && x.p0 <= set.p1).map(x => [x.n, 1, x.c, set.p0, set.p1]);
-    if (set.mod === 'awal') { const h = hafalRanges().map(r => r[0]); return (h.length ? I.filter(x => h.includes(x.n)) : I).map(x => [x.n, 1, 1]); }
+    if (set.mod === 'awal') { const h = hafalPenuh().map(r => r[0]); return (h.length ? I.filter(x => h.includes(x.n)) : I).map(x => [x.n, 1, 1]); }
     return [];
   }
   const dueNota = d => Object.keys(d.nota).filter(k => !d.nota[k].ark && d.nota[k].due <= today());
@@ -59,11 +72,12 @@ window.JIMurajaah = function (C) {
     try {
       await loadIdx();
       const d = doc(), set = d.set, n = set.n || 5;
+      const sp = set.mod === 'hafal' || set.mod === 'nota' ? hafalRanges().filter(r => r[1] > 1) : [];   // julat separa yang dihafal
       let qs = [];
       if (set.mod === 'nota') {
         const all = Object.keys(d.nota).filter(k => !d.nota[k].ark), due = dueNota(d);
         const pool = shuffle(due.length ? due : all).slice(0, n);
-        qs = pool.map(k => { const [s, a] = k.split(':').map(Number); return { s, a: a - 1 }; });   // soalan = ayat sebelum ayat lemah (a-1 = 0: awal surah)
+        qs = pool.map(k => { const [s, a] = k.split(':').map(Number); return soal(s, a, sp); });   // soalan = ayat sebelum ayat lemah (a-1 = 0: awal surah)
       } else {
         const rs = ranges(set);
         if (!rs.length) { toast(set.mod === 'hafal' ? 'Tanda dulu surah yang kau hafal dalam tab Hafalan' : 'Tiada ayat dalam pilihan ni'); return; }
@@ -74,13 +88,13 @@ window.JIMurajaah = function (C) {
           if (set.mod === 'awal') { pool.push({ s, a: 0 }); return; }
           for (let t = a0; t <= a1; t++) {                       // t = ayat jawapan
             if (pg && (ay(s, t)[1] < p0 || ay(s, t)[1] > p1)) continue;
-            pool.push({ s, a: t - 1 });
+            pool.push(soal(s, t, sp));
           }
         });
         if (!pool.length) { toast('Tiada ayat dalam pilihan ni'); return; }
         // ayat lemah yang dah sampai masa diselit dulu (dalam skop)
-        const due = dueNota(d).map(k => k.split(':').map(Number)).filter(([s, a]) => pool.some(q => q.s === s && q.a === a - 1)).map(([s, a]) => ({ s, a: a - 1 }));
-        qs = due.concat(shuffle(pool.filter(q => !due.some(x => x.s === q.s && x.a === q.a)))).slice(0, Math.min(n, pool.length));
+        const due = dueNota(d).map(k => k.split(':').map(Number)).map(([s, a]) => pool.find(q => q.s === s && q.a === a - 1)).filter(Boolean);
+        qs = due.concat(shuffle(pool.filter(q => !due.includes(q)))).slice(0, Math.min(n, pool.length));
       }
       if (!qs.length) { toast('Catatan kosong. Ayat yang tersangkut akan masuk sini sendiri.'); return; }
       await Promise.all([...new Set(qs.map(q => q.s))].map(loadS));
@@ -98,8 +112,8 @@ window.JIMurajaah = function (C) {
 
   function tab() {               // isi segmen Murajaah dalam tab Hafalan
     if (!M.idx) { loadIdx().catch(() => {}); return '<p class="empty">Memuatkan mushaf… <button class="btn ghost mini" data-act="mjCuba">Cuba lagi</button></p>'; }
-    const d = doc(), set = d.set, hr = hafalRanges(), due = dueNota(d).length, aktif = Object.keys(d.nota).filter(k => !d.nota[k].ark).length;
-    const ket = { hafal: hr.length ? hr.length + ' surah / ayat bertanda Hafal' : 'Belum ada. Tanda dalam Surah lazim / sunat', juz: 'Juzuk ' + set.j, surah: sname(set.s), ms: 'ms ' + set.p0 + ' hingga ' + set.p1, awal: 'ayat pertama setiap surah' + (hr.length ? ' yang kau hafal' : ''), nota: aktif + ' ayat lemah' };
+    const d = doc(), set = d.set, hr = hafalRanges(), hp = hafalPenuh(), due = dueNota(d).length, aktif = Object.keys(d.nota).filter(k => !d.nota[k].ark).length;
+    const ket = { hafal: hr.length ? hr.length + ' surah / ayat bertanda Hafal' : 'Belum ada. Tanda dalam Surah lazim / sunat', juz: 'Juzuk ' + set.j, surah: sname(set.s), ms: 'ms ' + set.p0 + ' hingga ' + set.p1, awal: 'ayat pertama setiap surah' + (hp.length ? ' yang kau hafal' : ''), nota: aktif + ' ayat lemah' };
     return `<div class="box mj-top"><div class="row" style="min-height:0"><span class="grow"><span class="lbl">Murajaah</span><br><span class="sm">Ulang kaji hafazan supaya tak lupa</span></span><span class="tag a">🔥 ${streak(d.log)} hari</span></div>
         <button class="btn wide" data-act="mjMula">Mula · ${set.n} soalan</button>
         <button class="row" data-act="mjNota"><span class="grow"><span class="ttl">Catatan ayat lemah</span><br><span class="sm">${aktif} aktif${due ? ' · ' + due + ' sampai masa ulang' : ''}</span></span><span class="go">›</span></button></div>
@@ -130,19 +144,20 @@ window.JIMurajaah = function (C) {
     if (m.step === 'hasil') return hasil(top);
     let body = '';
     if (m.step === 'q') {
-      const prompt = q.a > 0 ? ayatHtml(q.s, q.a) : `<div class="mq-awal">Awal surah ${esc(sname(q.s))}</div>`;
-      body = `<div class="box mq-card"><span class="lbl">${q.a > 0 ? 'Sambung ayat ini' : 'Baca ayat pertama'}</span>
-          ${m.sh.prev && q.a > 1 ? ayatHtml(q.s, q.a - 1, 'mq-dim') : ''}${prompt}
-          ${m.sh.hint && !m.sh.ans && v ? `<div class="mq-hint"><span class="lbl">Petunjuk</span><div class="mq">${esc(v[0].split(' ')[0])} …</div></div>` : ''}
+      const nm = bernama(q), adaPrev = q.a > (q.lo || 1);   // ayat sebelum soalan mesti masih dalam julat yang dihafal
+      const prompt = !nm ? ayatHtml(q.s, q.a) : `<div class="mq-awal">${q.a ? esc(sname(q.s)) + ', ayat ' + nx : 'Awal surah ' + esc(sname(q.s))}</div>`;
+      body = `<div class="box mq-card"><span class="lbl">${!nm ? 'Sambung ayat ini' : q.a ? 'Baca ayat ini' + (q.nm ? ' · ' + esc(q.nm) : '') : 'Baca ayat pertama'}</span>
+          ${m.sh.prev && adaPrev ? ayatHtml(q.s, q.a - 1, 'mq-dim') : ''}${prompt}
+          ${m.sh.hint && !m.sh.ans && v ? `<div class="mq-hint"><span class="lbl">Petunjuk</span><div class="mq">${esc(kata1(v[0]))} …</div></div>` : ''}
           ${m.sh.ans && v ? `<div class="mq-ans"><span class="lbl">Jawapan</span>${ayatHtml(q.s, nx)}</div>` : ''}</div>` +
         (m.sh.ans ? `<p class="sm" style="text-align:center">Macam mana tadi?</p><div class="mj-rate"><button data-act="mjRate" data-r="l">Lancar</button><button data-act="mjRate" data-r="t">Tersangkut</button><button data-act="mjRate" data-r="x">Lupa</button></div>`
-          : `<div class="btns">${q.a > 1 ? `<button class="btn ghost" data-act="mjSh" data-k="prev">${m.sh.prev ? 'Sorok' : 'Ayat sebelum'}</button>` : ''}<button class="btn ghost" data-act="mjSh" data-k="hint">💡 Petunjuk</button></div>
+          : `<div class="btns">${adaPrev ? `<button class="btn ghost" data-act="mjSh" data-k="prev">${m.sh.prev ? 'Sorok' : 'Ayat sebelum'}</button>` : ''}<button class="btn ghost" data-act="mjSh" data-k="hint">💡 Petunjuk</button></div>
              <button class="btn wide" data-act="mjSh" data-k="ans">Tunjuk jawapan</button>`);
     } else if (m.step === 'surah') {
-      const pick = m.pick;
+      const pick = m.pick, kb = kembar(q.s, nx), betul = pick === q.s || kb.includes(pick);
       body = `<div class="box mq-card"><span class="lbl">Ayat tadi dari surah apa?</span>${ayatHtml(q.s, nx || q.a)}</div>
-        <div class="mj-opts">${m.opts.map(n => `<button class="${pick ? (n === q.s ? 'ok' : n === pick ? 'no' : '') : ''}" ${pick ? 'disabled' : ''} data-act="mjSurah" data-n="${n}"><span>${esc(sname(n))}</span><span class="mq-sm">${esc(sinfo(n).ar)}</span></button>`).join('')}</div>
-        ${pick ? `<p class="mj-fb ${pick === q.s ? 'ok' : 'no'}">${pick === q.s ? 'MasyaAllah, betul.' : 'Surah ' + esc(sname(q.s)) + ' ' + q.s + ':' + nx}</p><button class="btn wide" data-act="mjNext">${m.kd ? 'Kenal pasti kedudukan' : 'Soalan seterusnya'}</button>` : ''}`;
+        <div class="mj-opts">${m.opts.map(n => `<button class="${pick ? (n === q.s || (n === pick && betul) ? 'ok' : n === pick ? 'no' : '') : ''}" ${pick ? 'disabled' : ''} data-act="mjSurah" data-n="${n}"><span>${esc(sname(n))}</span><span class="mq-sm">${esc(sinfo(n).ar)}</span></button>`).join('')}</div>
+        ${pick ? `<p class="mj-fb ${betul ? 'ok' : 'no'}">${betul ? 'MasyaAllah, betul.' : 'Surah ' + esc(sname(q.s)) + ' ' + q.s + ':' + nx}${kb.length ? ' Ayat yang sama ada juga dalam ' + esc(kb.map(sname).join(', ')) + '.' : ''}</p><button class="btn wide" data-act="mjNext">${m.kd ? 'Kenal pasti kedudukan' : 'Soalan seterusnya'}</button>` : ''}`;
     } else if (m.step === 'pos') {
       const t = ay(q.s, nx), betul = pos(t[1], t[2]), pick = m.pp;
       const cell = (side, row) => { const k = side + ', ' + row; return `<button class="${pick ? (k === betul ? 'ok' : k === pick ? 'no' : '') : ''}" ${pick ? 'disabled' : ''} data-act="mjPos" data-p="${k}">${row === 'atas' ? 'Atas' : 'Bawah'}</button>`; };
@@ -207,8 +222,9 @@ window.JIMurajaah = function (C) {
   }
   function opsyenSurah(q) {
     const set = doc().set, rs = set.mod === 'hafal' || set.mod === 'awal' ? [...new Set(ranges(set).map(r => r[0]))] : [];
-    let pool = rs.filter(n => n !== q.s);
-    if (pool.length < 3) { pool = []; for (let d = 1; pool.length < 6 && d < 114; d++) [q.s - d, q.s + d].forEach(n => { if (n >= 1 && n <= 114) pool.push(n); }); }
+    const kb = kembar(q.s, q.a + 1), lain = n => n !== q.s && !kb.includes(n);   // surah kembar tak boleh jadi pilihan "salah"
+    let pool = rs.filter(lain);
+    if (pool.length < 3) { pool = []; for (let d = 1; pool.length < 6 && d < 114; d++) [q.s - d, q.s + d].forEach(n => { if (n >= 1 && n <= 114 && lain(n)) pool.push(n); }); }
     return shuffle([q.s].concat(shuffle(pool).slice(0, 3)));
   }
   function seterusnya() {
@@ -233,11 +249,11 @@ window.JIMurajaah = function (C) {
       const m = S.mj, q = m.qs[m.i], d = doc();
       nota(d, q.s, q.a + 1, el.dataset.r); simpan(d);
       m.res.push({ r: el.dataset.r });
-      if (m.ts) { m.step = 'surah'; m.opts = opsyenSurah(q); m.pick = 0; render(); }
+      if (m.ts && !bernama(q)) { m.step = 'surah'; m.opts = opsyenSurah(q); m.pick = 0; render(); }   // soalan dah sebut nama surah: tak perlu teka
       else if (m.kd) { m.step = 'pos'; m.pp = ''; render(); }
       else seterusnya();
     },
-    mjSurah(el) { const m = S.mj; m.pick = +el.dataset.n; m.res[m.res.length - 1].sv = m.pick === m.qs[m.i].s; render(); },
+    mjSurah(el) { const m = S.mj, q = m.qs[m.i]; m.pick = +el.dataset.n; m.res[m.res.length - 1].sv = m.pick === q.s || kembar(q.s, q.a + 1).includes(m.pick); render(); },
     mjPos(el) { const m = S.mj, q = m.qs[m.i], t = ay(q.s, q.a + 1); m.pp = el.dataset.p; m.res[m.res.length - 1].pv = m.pp === pos(t[1], t[2]); render(); },
     mjNext() { const m = S.mj; if (m.step === 'surah' && m.kd) { m.step = 'pos'; m.pp = ''; render(); } else seterusnya(); },
     mjTamat() { if (S.mj && S.mj.step !== 'hasil' && S.mj.res.length) { const d = doc(); d.log[today()] = (d.log[today()] || 0) + 1; simpan(d); } S.mj = null; closeSheet(); },
@@ -265,5 +281,5 @@ window.JIMurajaah = function (C) {
       const sw = e.scrollWidth; if (sw > w) e.style.fontSize = (parseFloat(getComputedStyle(e).fontSize) * w / sw * 0.98).toFixed(2) + 'px';
     });
   }
-  return { fit, tab, home, sheets: { mj: shMj, mjNota: shNota, mjPage: shPage }, actions, change, loadIdx, loadS, ay, sname, sinfo, ayatHtml, M };
+  return { fit, tab, home, sheets: { mj: shMj, mjNota: shNota, mjPage: shPage }, actions, change, loadIdx, loadS, ay, sname, sinfo, ayatHtml, kembar, kata1, M };
 };

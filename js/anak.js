@@ -116,22 +116,23 @@ window.JIAnak = function (C, MJ) {
     }
     const v = MJ.ay(q.s, q.a + 1), pv = MJ.ay(q.s, q.a);
     if (m.step === 'surah') {
-      const pick = m.pick, opts = m.opts;
+      const pick = m.pick, opts = m.opts, betul = pick === q.s || MJ.kembar(q.s, q.a + 1).includes(pick);
       return `<div class="in full ak">${DEFS}${top}${LANGIT}<h2 class="ak-h2">Surah apa ni?</h2>${v ? `<div class="ak-ayah ans"><div class="mq">${esc(v[0])}</div></div>` : ''}
-        <div class="ak-ans">${opts.map(n => `<button class="${pick ? (n === q.s ? 'ok' : n === pick ? 'no' : '') : ''}" ${pick ? 'disabled' : ''} data-act="akSurah" data-n="${n}"><b>${esc(MJ.sname(n))}</b><span class="mq-sm">${esc((MJ.sinfo(n) || {}).ar || '')}</span></button>`).join('')}</div>
-        ${pick ? `<p class="ak-res">${pick === q.s ? 'Betul! ⭐' : 'Ini surah ' + esc(MJ.sname(q.s))}</p><button class="ak-btn" data-act="akNext">${m.i + 1 < tot ? 'Seterusnya' : 'Lihat bintang'}</button>` : ''}</div>`;
+        <div class="ak-ans">${opts.map(n => `<button class="${pick ? (n === q.s || (n === pick && betul) ? 'ok' : n === pick ? 'no' : '') : ''}" ${pick ? 'disabled' : ''} data-act="akSurah" data-n="${n}"><b>${esc(MJ.sname(n))}</b><span class="mq-sm">${esc((MJ.sinfo(n) || {}).ar || '')}</span></button>`).join('')}</div>
+        ${pick ? `<p class="ak-res">${betul ? 'Betul! ⭐' : 'Ini surah ' + esc(MJ.sname(q.s))}</p><button class="ak-btn" data-act="akNext">${m.i + 1 < tot ? 'Seterusnya' : 'Lihat bintang'}</button>` : ''}</div>`;
     }
     return `<div class="in full ak">${DEFS}${top}<div class="ak-stars3">${bintang(1, 's')}${bintang(1)}${bintang(1, 's')}</div>
       <h2 class="ak-h2">Sambung ayat ni!</h2>
       <div class="ak-ayah"><div class="mq">${pv ? esc(pv[0]) : ''}</div></div>
       ${m.ans && v ? `<div class="ak-ayah ans"><span class="lbl">Ayat seterusnya</span><div class="mq">${esc(v[0])}</div></div>`
-        : m.hint && v ? `<div class="ak-hint mq">${esc(v[0].split(' ')[0])} …</div>` : ''}
+        : m.hint && v ? `<div class="ak-hint mq">${esc(MJ.kata1(v[0]))} …</div>` : ''}
       <div class="ak-row c">${a.hint !== 0 && !m.hint && !m.ans ? '<button class="ak-chip" data-act="akHintOn">💡 Petunjuk</button>' : ''}${!m.ans ? '<button class="ak-chip" data-act="akAns">Tengok jawapan</button>' : ''}</div>
       <div class="ak-act"><button class="ak-btn" data-act="akJawab" data-r="1">✓ Boleh!</button><button class="ak-btn ghost" data-act="akJawab" data-r="0">↻ Ulang</button></div></div>`;
   }
   function opsyen(q, a) {
-    const own = (a.s || []).filter(n => n !== q.s);
-    let pool = own.length >= 3 ? own : own.concat(ASAS.filter(n => n !== q.s && !own.includes(n)));
+    const kb = MJ.kembar(q.s, q.a + 1), lain = n => n !== q.s && !kb.includes(n);   // surah kembar (ayat sama teks) pun betul, jadi tak boleh jadi pilihan salah
+    const own = (a.s || []).filter(lain);
+    let pool = own.length >= 3 ? own : own.concat(ASAS.filter(n => lain(n) && !own.includes(n)));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const o = [q.s].concat(pool.slice(0, 3));
     for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
@@ -168,7 +169,11 @@ window.JIAnak = function (C, MJ) {
       const id = el.dataset.id, l = senarai(S.uid).map(a => Object.assign({}, a));
       const rec = { n, av: f.av, s: f.s.slice().sort((x, y) => x - y), q: f.q, hint: f.hint, hero: f.hero || undefined };
       let tid = id;
-      if (id) { const a = l.find(x => x.id === id); if (a) Object.assign(a, rec); if (!rec.hero) delete a.hero; }
+      if (id) {
+        const a = l.find(x => x.id === id);
+        if (!a) { S.akF = null; closeSheet(); toast('Anak ni dah dibuang dari phone lain'); return; }   // dibuang di peranti lain masa borang terbuka
+        Object.assign(a, rec); if (!rec.hero) delete a.hero;
+      }
       else { if (l.length >= 8) { toast('Maksimum 8 anak'); return; } tid = Date.now().toString(36); l.push(Object.assign({ id: tid, st: 0, log: {}, lemah: {} }, rec)); }
       if (rec.hero) l.forEach(a => { if (a.id !== tid && a.hero === rec.hero) delete a.hero; });   // satu anak sahaja untuk Hero Maliq
       simpan(l); S.akF = null; toast('Disimpan'); openSheet('akAnak', { id: tid });
@@ -179,6 +184,7 @@ window.JIAnak = function (C, MJ) {
     akAns() { S.ak.ans = 1; render(); },
     akJawab(el) {
       const m = S.ak; if (!m || Date.now() - (m.tj || 0) < 450) return; m.tj = Date.now();   // tekan dua kali laju = satu jawapan sahaja
+      if (!cari(m.id)) { S.ak = null; closeSheet(); toast('Anak ni dah dibuang dari phone lain'); return; }
       const q = m.qs[m.i], ok = el.dataset.r === '1', k = q.s + ':' + (q.a + 1);
       m.res.push(ok);
       kemas(m.id, a => { const L = a.lemah = Object.assign({}, a.lemah), o = L[k];
@@ -186,7 +192,7 @@ window.JIAnak = function (C, MJ) {
         else if (o && o.due <= today()) { o.c = (o.c || 0) + 1; if (o.c >= 3) delete L[k]; else o.due = tambah(today(), [1, 3, 7][o.c]); } });
       if (m.ts) { m.step = 'surah'; m.opts = opsyen(q, cari(m.id)); m.pick = 0; render(); } else seterusnya();
     },
-    akSurah(el) { const m = S.ak; m.pick = +el.dataset.n; m.sv.push(m.pick === m.qs[m.i].s); render(); },
+    akSurah(el) { const m = S.ak, q = m.qs[m.i]; m.pick = +el.dataset.n; m.sv.push(m.pick === q.s || MJ.kembar(q.s, q.a + 1).includes(m.pick)); render(); },
     akNext() { seterusnya(); },
     akKeluar() { const id = S.ak && S.ak.id; S.ak = null; if (id) openSheet('akAnak', { id }); else closeSheet(); }
   };
