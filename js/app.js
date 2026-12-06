@@ -1221,7 +1221,7 @@
   }
   document.addEventListener('visibilitychange', kemasLangit);
   setInterval(kemasLangit, 60000);
-  /* pop up imsak (7 Dis 2026, Mira): hari yang ditanda puasa / akan puasa sahaja, hanya masa app terbuka (tiada notifikasi).
+  /* pop up imsak (7 Dis 2026, Mira): hari yang ditanda puasa / akan puasa, dan setiap hari Ramadan kecuali "Tak jadi"; hanya masa app terbuka (tiada notifikasi).
      15, 10, 5 minit: hilang sendiri selepas 3 saat. Masuk imsak (sampai Subuh): kekal sampai ditekan. Setiap satu keluar sekali sehari (DB.ls 'imsakPop'). */
   let popT = 0, bukaLama = '';
   const popTutup = () => { clearTimeout(popT); const e = $('#imsak'); if (e) e.remove(); };
@@ -1239,7 +1239,8 @@
     if (!S.uid || $('#tabbar').hidden) return popTutup();
     const x = today(), kini = x + dahBuka(x);
     if (kini !== bukaLama) { const mula = !bukaLama; bukaLama = kini; if (!mula && S.tab === 'puasa') render(); }   // masuk Maghrib / hari baru: butang hijau jadi sticker
-    const doc = puasaDoc(); if (!doc.d[x] && !(doc.r || {})[x]) return popTutup();
+    const doc = puasaDoc(), st = stPuasa(doc, x), ram = (H.hij(new Date()) || {}).m === 9;   // Ramadan: setiap hari tanpa perlu tanda, kecuali "Tak jadi puasa"
+    if (st === 'batal' || (!st && !ram)) return popTutup();
     const w = waktuHari(); if (!w) return;
     const p = DB.ls.get('waktu', { p: [] }).p.find(q => q.day === myNow().day); if (!p) return;
     const im = p.imsak || p.fajr - 600, saat = Date.now() / 1000, baki = im - saat;
