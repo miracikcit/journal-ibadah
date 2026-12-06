@@ -38,6 +38,7 @@
 
   /* ---------- pembantu data ---------- */
   const me = () => DB.get('prof/' + S.uid) || {};
+  const ahli = () => DB.list('prof/').filter(p => !p.bot);   // bot:1 = jambatan Mac mini (Hero Maliq), bukan ahli keluarga
   const isAdmin = () => !!me().admin;
   /* doa / zikir / niat: set terbina dalam app (seed.js) SENTIASA dipaparkan kepada semua orang, terus dari kod.
      Dokumen lib/<id> dalam Sheet = doa tambahan Mira, atau suntingan yang menindih item terbina; { hapus: 1 } = item terbina dipadam. */
@@ -303,7 +304,7 @@
 
   /* ---------- pintu masuk: kod keluarga, pilih profil, daftar ---------- */
   function vGate() {
-    const profs = DB.list('prof/');
+    const profs = ahli();
     const top = '<div class="hero"><span class="lbl">Jurnal ibadah keluarga</span><span class="bk">Journal<br>Ibadah</span><span class="rule"></span></div>'
       + (DB.remote || kunci() ? '' : '<p class="sm" style="text-align:center">Mod cuba: data disimpan dalam phone ni sahaja dan akan bermula semula bila sync keluarga dihidupkan.</p>');
     if (S.gate === 'kod') {
@@ -334,7 +335,7 @@
       ${field('pf-bio', 'Biodata ringkas', `<textarea id="pf-bio">${esc(e.bio || '')}</textarea>`)}
       ${p ? '' : field('pf-pin', 'PIN 4 angka (pilih sendiri)', '<input id="pf-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">')}
       <button class="btn wide" data-act="${p ? 'pfSave' : 'gDaftar'}">${p ? 'Simpan' : 'Daftar'}</button>
-      ${p ? '<button class="btn ghost wide" data-act="keluar">Keluar dari profil ni</button>' : (DB.list('prof/').length ? '<button class="btn ghost wide" data-act="gBalik">Kembali</button>' : '')}
+      ${p ? '<button class="btn ghost wide" data-act="keluar">Keluar dari profil ni</button>' : (ahli().length ? '<button class="btn ghost wide" data-act="gBalik">Kembali</button>' : '')}
     </div>`;
   }
 
@@ -454,7 +455,7 @@
 
   /* ---------- Keluarga ---------- */
   function vFam() {
-    const profs = DB.list('prof/'), hy = (H.hij(new Date()) || {}).y;
+    const profs = ahli(), hy = (H.hij(new Date()) || {}).y;
     const pn = p => (p.hy === hy ? Number(p.puasaN) || 0 : 0);
     if (S.fam) {
       const p = DB.get('prof/' + S.fam); if (!p) { S.fam = ''; return vFam(); }
@@ -812,7 +813,7 @@
       }
       if (window.JI_CONFIG.apiEnc && !(await bukaApi(k))) return toast('Kod salah');   // kod mesti sama dengan kunci alamat (elak Sheet baru didaftar dengan kod lain)
       try { await DB.auth.kod(k); } catch (e) { return toast(e.message); }
-      S.gate = DB.list('prof/').length ? 'pilih' : 'daftar'; render();
+      S.gate = ahli().length ? 'pilih' : 'daftar'; render();
     },
     gPilih(el) { S.gateUid = el.dataset.u; S.gate = 'pin'; render(); },
     gBaru() { S.gate = 'daftar'; S.photo = ''; render(); },
@@ -826,7 +827,7 @@
       if (!name) return toast('Isi nama panggilan');
       if (!/^\d{4}$/.test(pin)) return toast('PIN mesti 4 angka');
       // elak profil berganda: nama yang sama dah ada = orang tu patut pilih nama dia, bukan daftar baru
-      if (DB.list('prof/').some(p => String(p.name || '').trim().toLowerCase() === name.trim().toLowerCase())) {
+      if (ahli().some(p => String(p.name || '').trim().toLowerCase() === name.trim().toLowerCase())) {
         S.gate = 'pilih'; render(); return toast('Nama ' + name + ' dah ada. Tekan nama kau dalam senarai dan masukkan PIN.');
       }
       let r;
