@@ -472,3 +472,5 @@ html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:
 
 /* nombor ayat di hujung ayat Mod Kanak-kanak (7 Dis 2026); fon KFGQPC lukis bulatannya */
 .ak-ayah .mq[data-no]::after{content:"\00a0" attr(data-no);color:var(--ak-gold);white-space:nowrap}
+
+.notis{position:relative;padding-right:40px;border-color:var(--brass)}.notis p{font-size:14px;line-height:1.5;margin:0}.notis .nx{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:inherit;font-size:14px}

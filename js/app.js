@@ -388,6 +388,16 @@
     return `<button class="gw-p" data-act="tab" data-t="puasa">${kiri}<b class="go2">Tab Puasa ›</b></button>`;
   }
 
+  /* Notis Home yang boleh ditutup (✕, diingat dalam phone `DB.ls` ni-<id>); hilang sendiri selepas tarikh `hingga`. */
+  const NOTIS = [{ id: 'rejab1448', hingga: '2026-12-11', tajuk: 'Tiga Waktu Mustajab Minggu Ini', isi: [
+    ['Malam 1 Rejab', 'Khamis, 10 Disember, selepas Maghrib. Menurut Imam al-Syafie RA, malam pertama Rejab termasuk dalam lima malam yang mustajab untuk berdoa.'],
+    ['Hari Jumaat, 1 Rejab 1448H', 'Jumaat ialah penghulu segala hari (Sayyidul Ayyam). Satu waktu mustajab tersembunyi pada siang Jumaat; menurut sebahagian ulama, ia ialah satu jam terakhir sebelum Maghrib.'],
+    ['Selepas Asar hingga Maghrib', 'Waktu ini juga antara waktu yang mustajab untuk berdoa pada hari Jumaat.']] }];
+  function homeNotis() {
+    const t = today();
+    return NOTIS.filter(n => t <= n.hingga && !DB.ls.get('ni-' + n.id, 0)).map(n => `<div class="box notis"><button class="nx" data-act="notisTutup" data-id="${n.id}" aria-label="Tutup notis">✕</button><h3>${esc(n.tajuk)}</h3>${n.isi.map(r => `<p><b>${esc(r[0])}</b><br>${esc(r[1])}</p>`).join('')}</div>`).join('');
+  }
+
   /* ---------- Home ---------- */
   function vHome() {
     const p = me(), now = new Date(), h = H.hij(now), e = H.ev(h), tk = tickDoc().k, pu = !!puasaDoc().d[today()], akan = !!(puasaDoc().r || {})[today()];
@@ -415,6 +425,7 @@
       <div class="day"><span class="l">${H.fmtM(now)}</span><span class="h">${esc(H.fmtH(h))}</span>
         ${isl ? `<span class="isl">${isl}</span>` : ''}
         <div class="glass gw"><button class="gw-t" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : akan ? 'Dah dirancang. Tekan bila kau berpuasa' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button>${homeGanti()}</div></div></div>
+      ${homeNotis()}
       <div class="box"><div class="row" style="min-height:0"><span class="lbl grow">Hari aku</span><button class="btn ghost" data-act="addCustom">+ Amalan</button></div>
         <div class="tl">${tl}</div>${zonNota()}</div>` + (() => {
         const pos = (DB.get('priv/' + S.uid + '/haf') || {}).pos; if (!pos) return '';
@@ -731,7 +742,7 @@
     for (let i = 0; i < m.getDay(); i++) g += '<div></div>';
     for (let d = 1; d <= n; d++) {
       const dt = new Date(y, mo, d), hh = H.hij(dt), wd = dt.getDay(); let c = 'd';
-      if (H.haram(hh)) c += ' hr'; else if (H.ev(hh)) c += ' bs'; else if (wd === 1 || wd === 4) c += ' ps';
+      if (H.haram(hh)) c += ' hr'; else if (H.ev(hh) || H.malam(dt)) c += ' bs'; else if (wd === 1 || wd === 4) c += ' ps';
       if (H.putih(hh)) c += ' pu';
       if (ymd(dt) === today()) c += ' now';
       g += `<div class="${c}"><b>${d}</b><small>${hh ? hh.d : ''}</small></div>`;
@@ -888,6 +899,7 @@
     },
     lagi() { openSheet('lagi'); },
     tutup() { closeSheet(); },
+    notisTutup(el) { DB.ls.set('ni-' + el.dataset.id, 1); render(); },
     /* pintu masuk */
     async gKod() {
       const k = val('g-kod').toUpperCase(); if (k.length < 4) return toast('Kod sekurang-kurangnya 4 aksara');

@@ -27,6 +27,7 @@ window.JIH = (function () {
     '12-10': ['Aidiladha', 'Haram berpuasa. Solat sunat Aidiladha dan ibadah korban.']
   };
   const ev = h => (h && EV[h.m + '-' + h.d]) || null;
+  const malam = d => { const h = hij(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); return h && h.d === 1 && h.m === 7 ? 'Malam 1 Rejab' : ''; };   // malam Hijri bermula Maghrib hari sebelumnya
   const haram = h => !!h && ((h.m === 10 && h.d === 1) || (h.m === 12 && h.d >= 10 && h.d <= 13));
   const putih = h => !!h && h.d >= 13 && h.d <= 15 && !haram(h);
   function sunat(d, h) {                      // sebab sunat puasa hari tu, atau ''
@@ -81,6 +82,7 @@ window.JIH = (function () {
         label += '–13';
       }
       if ((akhir || date) < shift(0)) continue;
+      if (key === '7-1') { const m = shift(k - 1); if (m >= shift(0)) out.push({ nama: 'Malam 1 Rejab', date: m, akhir: null, hijri: 'Selepas Maghrib · malam ' + '1 Rejab ' + h.y + 'H', lagi: Math.max(0, k - 1) }); }
       seen.add(key);
       out.push({ nama, date: mula, akhir, hijri: label + ' ' + HM[h.m - 1] + ' ' + h.y + 'H', lagi: Math.max(0, offset) });
     }
@@ -88,5 +90,5 @@ window.JIH = (function () {
   }
   const fmtH = h => (h ? h.d + ' ' + HM[h.m - 1] + ' ' + h.y : '');
   const fmtM = d => DD[d.getDay()] + ', ' + d.getDate() + ' ' + MM[d.getMonth()] + ' ' + d.getFullYear();
-  return { HM, MM, DD, hij, ev, haram, putih, sunat, akanDatang, hariPenting, fmtH, fmtM };
+  return { HM, MM, DD, hij, ev, malam, haram, putih, sunat, akanDatang, hariPenting, fmtH, fmtM };
 })();

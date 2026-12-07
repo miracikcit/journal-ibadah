@@ -101,7 +101,7 @@ window.QKanak = (function () {
   }
   function isi(x, no) {
     const L = x[0].length, saiz = L > 420 ? 'xs' : L > 200 ? 's' : L > 110 ? 'm' : '', hk = hukum(x);
-    return `<p class="qk-ar ${saiz}" lang="ar" dir="rtl">${warna(x, '', 0, null, `<span class="qk-no" role="img" aria-label="ayat ${no}">&nbsp;${nom(no)}</span>`)}</p>
+    return `<p class="qk-ar ${saiz}" lang="ar" dir="rtl">${warna(x, '', 0, null, no ? `<span class="qk-no" role="img" aria-label="ayat ${no}">&nbsp;${nom(no)}</span>` : '')}</p>
       ${hk.length ? `<div class="qk-hk" role="group" aria-label="Hukum tajwid, tekan untuk belajar">${hk.map(k => { const z = x[1].find(q => q[2] === k);
         return `<button type="button" data-qk="h:${k}"><i style="background:${H[k][0]}" lang="ar">${esc(x[0].slice(z[0], z[1]).replace(/\s+/g, '').replace(/[^ء-يٱٰۥۦ]/g, '').slice(0, 1).replace(/[ٰۥۦ]/, 'ـ$&'))}</i><span>${esc(H[k][1])}</span></button>`; }).join('')}</div>` : ''}
       ${x[2] ? `<div class="qk-tx"><div class="ru"><b>RUMI</b><p>${esc(x[2])}</p></div><div class="bm"><b>BM</b><p lang="ms">${esc(x[3])}</p></div><div class="en"><b>EN</b><p lang="en">${esc(x[4])}</p></div></div>`
@@ -197,8 +197,11 @@ window.QKanak = (function () {
         : `<button type="button" class="qk-btn go" data-qk="n" ${n ? '' : 'disabled'}>Seterusnya ›</button>`}</div></div>`;
   }
   function pop(k, bs) {
-    const el = document.getElementById('qkrd'), h = H[k], x = bs ? S.B : S.A && S.A[S.i]; if (!el || !h || !x) return; popTutup();
-    const d = document.createElement('div'); d.className = 'qk-pop'; d.dataset.qk = 'c';
+    const el = document.getElementById('qkrd'), x = bs ? S.B : S.A && S.A[S.i]; if (!el || !H[k] || !x) return; popTutup(); kad(el, k, x);
+  }
+  /* kad hukum tajwid k untuk ayat x, dalam el (juga diguna hafal.js Home Syafiq) */
+  function kad(el, k, x) {
+    const h = H[k], d = document.createElement('div'); d.className = 'qk-pop'; d.dataset.qk = 'c';
     d.innerHTML = `<div class="qk-card" role="dialog" aria-modal="true" aria-label="${esc(h[1])}" data-qk="-" style="--c:${h[0]}"><div class="qk-ph"><i></i><h2>${esc(h[1])}</h2></div>
       <div class="qk-ex" lang="ar" dir="rtl">${contoh(x, k)}</div><h3>Apa dia?</h3><p>${esc(h[2])}</p><h3>Macam mana nak baca?</h3><p class="cr">${esc(h[3])}</p>
       ${/harakat/.test(h[2] + h[3]) ? '<p class="nt">1 harakat = lebih kurang satu kali buka atau tutup jari.</p>' : ''}<button type="button" class="qk-btn go" data-qk="c">Faham!</button></div>`;
@@ -284,5 +287,5 @@ window.QKanak = (function () {
 @media (prefers-reduced-motion:reduce){.qk-card{animation:none}}`;
     document.head.appendChild(s);
   }
-  return { buka, muat, nom, H };
+  return { buka, muat, nom, H, warna, isi, kad, gaya };
 })();
