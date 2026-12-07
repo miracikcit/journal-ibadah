@@ -44,7 +44,7 @@ window.JIAnak = function (C, MJ) {
     return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Keluarga</button><span class="ak-tag">Mod Kanak-kanak</span></div>
       <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>
       <button class="ak-btn" data-act="akMula" data-id="${esc(a.id)}">Mula misi · ${a.q || 3} soalan</button>
-      ${(a.s || []).length ? `<div class="ak-card"><span class="lbl">Baca Al-Quran</span><p class="ak-sur">Warna tajwid, rumi dan makna.</p><div class="ak-chips">${a.s.map(n => `<button class="ak-chip" data-act="akBaca" data-n="${n}">📖 ${esc(MJ.sname(n))}</button>`).join('')}</div></div>` : ''}
+      ${(a.s || []).length ? `<div class="ak-card"><span class="lbl">Baca Al-Quran</span><p class="ak-sur">Warna tajwid, rumi dan makna.</p><div class="ak-chips">${a.s.map(n => `<button class="ak-chip" data-act="akBaca" data-id="${esc(a.id)}" data-n="${n}">📖 ${esc(MJ.sname(n))}</button>`).join('')}</div></div>` : ''}
       ${minggu}
       <div class="ak-card"><span class="lbl">Surah ${esc(a.n)} (${(a.s || []).length})</span><p class="ak-sur">${(a.s || []).map(n => esc(MJ.sname(n))).join(' · ') || 'Belum pilih surah.'}</p></div>
       ${lem.length ? `<div class="ak-card"><span class="lbl">Ayat nak diulang</span><p class="ak-sur">${lem.map(k => { const [s, x] = k.split(':'); return esc(MJ.sname(+s)) + ' ' + x; }).join(' · ')}</p></div>` : ''}
@@ -180,7 +180,7 @@ window.JIAnak = function (C, MJ) {
       simpan(l); S.akF = null; toast('Disimpan'); openSheet('akAnak', { id: tid });
     },
     akBuang(el) { const a = cari(el.dataset.id); if (!a || !confirm('Buang ' + a.n + ' dan semua bintangnya?')) return; simpan(senarai(S.uid).filter(x => x.id !== a.id)); S.akF = null; closeSheet(); toast('Dibuang'); },
-    akBaca(el) { const n = +el.dataset.n; MJ.loadIdx().catch(() => {}).then(() => QKanak.buka({ s: n, nama: MJ.sname(n), sandaran: s => MJ.loadS(s).then(A => A.map(x => x[0])) })); },
+    akBaca(el) { const n = +el.dataset.n; MJ.loadIdx().catch(() => {}).then(() => QKanak.buka({ s: n, nama: MJ.sname(n), ingat: 'j:' + el.dataset.id + ':' + n, sandaran: s => MJ.loadS(s).then(A => A.map(x => x[0])) })); },
     akMula(el) { return mula(el.dataset.id); },
     akHintOn() { S.ak.hint = 1; render(); },
     akAns() { S.ak.ans = 1; render(); },

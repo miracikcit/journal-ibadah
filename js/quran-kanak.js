@@ -2,7 +2,9 @@
    Sumber sebenar: JOURNAL-IBADAH/app/js/quran-kanak.js. Ubah di situ, kemudian salin ke HOMESYAFIQ/app/js/ (cmp mesti sama).
    Satu ayat satu skrin: Arab berwarna tajwid + nombor ayat di hujung, butang bulat hukum (pop up), rumi, BM, EN.
    Data: data/mushaf/k1/<n>.json (tools/bina_kanak.py). Home beri <script data-base="https://…/k1/">: simpan dalam cache 'qk-1' (offline).
-   QKanak.buka({ s, nama, i, hujung: { t, fn }, tutup(i), sandaran(s) }) · hujung tiada = butang tutup · sandaran = Arab sahaja bila data tak dapat. */
+   QKanak.buka({ s, nama, i, hujung: { t, fn }, tutup(i), sandaran(s) }) · hujung tiada = butang tutup · sandaran = Arab sahaja bila data tak dapat.
+   ingat: '<kunci>' = ingat ayat terakhir dalam peranti (localStorage 'qk:<kunci>'), tanya Sambung / Mula semula bila buka; habis surah = lupa.
+   Bismillah atas ayat 1 (kecuali surah 1 dan 9) = data surah 1 ayat 1. Audio everyayah.com (Alafasy), perlu internet. Kuiz: data tajwid surah tu sahaja, tiada AI, tiada mata. */
 window.QKanak = (function () {
   'use strict';
   const BASE = (document.currentScript && document.currentScript.dataset.base) || '', URLB = BASE || 'data/mushaf/k1/';
@@ -32,7 +34,7 @@ window.QKanak = (function () {
     sn: ['#93a8d0', 'Huruf Senyap', 'Huruf ini ditulis tapi tak disebut bila sambung baca.', 'Bila sambung baca, langkau terus ke huruf seterusnya.']
   };
   const nom = n => '۝' + String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-  const C = {}, S = { o: null, A: null, i: 0, pct: 0, gagal: 0, ke: 0 };
+  const C = {}, S = { o: null, A: null, B: null, i: 0, gagal: 0, ke: 0, tanya: 0, k: null };
   let tmr = 0, fokus = null;
 
   const sah = j => j && Array.isArray(j.a) && j.a.length && j.a.every(x => Array.isArray(x) && typeof x[0] === 'string' && Array.isArray(x[1]));
@@ -105,20 +107,97 @@ window.QKanak = (function () {
       ${x[2] ? `<div class="qk-tx"><div class="ru"><b>RUMI</b><p>${esc(x[2])}</p></div><div class="bm"><b>BM</b><p lang="ms">${esc(x[3])}</p></div><div class="en"><b>EN</b><p lang="en">${esc(x[4])}</p></div></div>`
         : '<p class="qk-off">Rumi, makna dan warna tajwid keluar bila ada internet.</p>'}`;
   }
+  /* ---------- ingat ayat terakhir (peranti ini) ---------- */
+  const lsk = () => S.o && S.o.ingat ? 'qk:' + S.o.ingat : '';
+  function ingatBaca() { try { return lsk() ? +localStorage.getItem(lsk()) || 0 : 0; } catch (e) { return 0; } }
+  function ingatTulis(i) { try { if (!lsk()) return; if (i > 0) localStorage.setItem(lsk(), i); else localStorage.removeItem(lsk()); } catch (e) {} }
+
+  /* ---------- audio qari: ayat 1 didahului Bismillah ---------- */
+  const AU = { a: null, t: 0, had: 0 };
+  const adaBis = () => S.o && +S.o.s !== 1 && +S.o.s !== 9;
+  const mp3 = (s, n) => 'https://everyayah.com/data/Alafasy_128kbps/' + String(s).padStart(3, '0') + String(n).padStart(3, '0') + '.mp3';
+  function auBtn(st, pct) {           // st: '' sedia · muat · main · gagal
+    const b = document.querySelector('#qkrd [data-qk=a]'); if (!b) return;
+    if (b.dataset.st !== st) { b.dataset.st = st; b.innerHTML = { '': '🔊 Dengar', muat: '<span class="qk-sp k"></span>Sedang buka… <b></b><i></i>', main: '⏹ Berhenti<i></i>', gagal: '↻ Tak dapat main. Semak internet' }[st]; }
+    const p = Math.round(pct || 0), n = b.querySelector('b'), i = b.querySelector('i'); if (n) n.textContent = p + '%'; if (i) i.style.width = p + '%';
+  }
+  function diam(st) { clearInterval(AU.t); const a = AU.a; AU.a = null; if (a) { a.onended = a.onerror = null; a.pause(); a.removeAttribute('src'); a.load(); } auBtn(st || ''); }
+  function dengar() {
+    if (AU.a) return diam();
+    const a = AU.a = new Audio(), L = (S.i === 0 && adaBis() ? [mp3(1, 1)] : []).concat(mp3(S.o.s, S.i + 1)); let k = 0, t0 = 0, lalu = -1;
+    const gagal = () => { if (AU.a === a) diam('gagal'); };
+    const main = () => { t0 = Date.now(); lalu = -1; a.src = L[k]; const p = a.play(); if (p) p.catch(gagal); };   // satu elemen sahaja: Safari benarkan fail kedua tanpa tekan lagi
+    a.onended = () => { if (AU.a !== a) return; if (++k < L.length) main(); else diam(); }; a.onerror = gagal;
+    AU.t = setInterval(() => {
+      if (AU.a !== a) return; const c = a.currentTime;
+      if (c > 0 && c !== lalu) { lalu = c; t0 = Date.now(); return auBtn('main', a.duration ? (k + c / a.duration) / L.length * 100 : 0); }
+      const w = Date.now() - t0; if (w > 15000) return gagal();
+      if (w > 400) auBtn('muat', 95 * (1 - Math.exp(-w / 1500)));
+    }, 150);
+    auBtn('muat', 0); main();
+  }
+
+  /* ---------- kuiz tajwid: 5 soalan dari surah yang dibuka ---------- */
+  /* hukum yang boleh sama-sama betul pada huruf yang sama tak boleh jadi pilihan bersama */
+  const SAMA = [['m2', 'sq', 'ma', 'mn'], ['mz', 'st'], ['ls', 'hw', 'sn'], ['gh', 'ig', 'im'], ['mj', 'mq', 'ib', 'ig', 'im']];
+  const kocok = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
+  const salah = k => Object.keys(H).filter(h => h !== k && !SAMA.some(g => g.includes(k) && g.includes(h)));
+  function kolam() {
+    const R = [];
+    (S.A || []).forEach((x, ay) => { const J = x[1].map(z => julat([x[0], [z]])[0]);
+      x[1].forEach((z, i) => { if (H[z[2]] && J[i] && !J.some((q, j) => j !== i && q && q[0] < J[i][1] && q[1] > J[i][0])) R.push({ ay, z, k: z[2] }); }); });   // huruf dengan dua hukum: langkau
+    return R;
+  }
+  function kuiz() {
+    const P = kocok(kolam()), ada = {}, A = [], B = []; P.forEach(q => { if (ada[q.k]) B.push(q); else { ada[q.k] = 1; A.push(q); } });   // hukum berlainan dulu
+    S.k = { i: 0, betul: 0, pilih: '', L: kocok(A.concat(B).slice(0, 5)).map(q => {
+      const w = []; for (const h of kocok(salah(q.k))) { if (w.length < 2 && !w.some(v => !salah(v).includes(h))) w.push(h); }
+      return Object.assign(q, { op: kocok([q.k].concat(w)) }); }) };
+    lukis();
+  }
+  function kuizPapar(el) {
+    const K = S.k, n = K.L.length, q = K.L[K.i], kepala = t => `<div class="qk-h"><span><b>Kuiz Tajwid</b><small>${t}</small></span><button type="button" class="qk-x" data-qk="kx" aria-label="Tutup kuiz">✕</button></div>`;
+    if (!q) {
+      el.innerHTML = `<div class="qk-in">${kepala(esc(S.o.nama))}<div class="qk-b"><div class="qk-m qk-w"><div class="qk-bt" role="img" aria-label="${K.betul} betul daripada ${n}">${K.L.map((_, i) => `<span class="${i < K.betul ? 'y' : ''}">★</span>`).join('')}</div>
+        <p><b>${K.betul} / ${n} betul</b></p><p>${K.betul === n ? 'Hebat! Semua betul!' : K.betul * 2 >= n ? 'Bagus! Cuba lagi untuk semua bintang.' : 'Tak apa. Tengok warna dalam surah, kemudian cuba lagi.'}</p></div></div>
+        <div class="qk-f"><button type="button" class="qk-btn" data-qk="k">↻ Kuiz lagi</button><button type="button" class="qk-btn go" data-qk="kx">Sambung baca ›</button></div></div>`;
+      return;
+    }
+    const x = S.A[q.ay], t = x[0], h = H[q.k]; let a = t.lastIndexOf(' ', q.z[0]) + 1, b = t.indexOf(' ', q.z[1]);
+    if (b >= 0 && (q.k === 'mz' || q.k === 'st')) b = t.indexOf(' ', b + 1);
+    if (b < 0) b = t.length;
+    const hj = b === t.length, dah = K.pilih, ok = dah === q.k;
+    el.innerHTML = `<div class="qk-in">${kepala(`soalan ${K.i + 1} / ${n}`)}<div class="qk-bar"><i style="width:${((K.i + (dah ? 1 : 0)) / n * 100).toFixed(1)}%"></i></div>
+      <div class="qk-b"><div class="qk-m qk-kz"><p class="qk-t">Huruf kuning ini hukum apa?</p><p class="qk-ar" lang="ar" dir="rtl">${warna([t, [q.z]], q.k, a, b, hj ? `<span class="qk-no">&nbsp;${nom(q.ay + 1)}</span>` : '')}</p>
+      ${hj && ['ma', 'mn', 'qa'].includes(q.k) ? '<p class="qk-t s">Kita berhenti di hujung ayat.</p>' : ''}
+      <div class="qk-op">${q.op.map(o => `<button type="button" class="qk-btn ${dah ? (o === q.k ? 'ok' : o === dah ? 'no' : '') : ''}" data-qk="j:${o}" ${dah ? 'disabled' : ''}>${dah && o === q.k ? '✓ ' : dah === o ? '✗ ' : ''}${esc(H[o][1])}</button>`).join('')}</div>
+      ${dah ? `<div class="qk-jw ${ok ? 'y' : ''}" role="status"><b>${ok ? '🎉 Betul!' : 'Jawapannya ' + esc(h[1])}</b><p>${esc(h[2])}</p><p>${esc(h[3])}</p></div>` : ''}</div></div>
+      <div class="qk-f"><button type="button" class="qk-btn go" data-qk="kn" ${dah ? '' : 'disabled'}>${K.i < n - 1 ? 'Seterusnya ›' : 'Tengok bintang ›'}</button></div></div>`;
+    if (dah) { const j = el.querySelector('.qk-jw'); if (j.scrollIntoView) j.scrollIntoView({ block: 'nearest' }); }
+  }
+  const bis = () => S.i === 0 && adaBis() && S.B ? `<div class="qk-bs"><p lang="ar" dir="rtl">${warna(S.B, '')}</p>${S.B[2] ? `<small>${esc(S.B[2])}</small>` : ''}</div>` : '';
+
   function lukis() {
     const el = document.getElementById('qkrd'), o = S.o; if (!el || !o) return;
+    diam(); if (S.k) return kuizPapar(el);
     const A = S.A, n = A ? A.length : 0, akhir = n && S.i >= n - 1;
+    if (n && S.tanya) {
+      el.innerHTML = `<div class="qk-in"><div class="qk-h"><span><b>${esc(o.nama)}</b></span><button type="button" class="qk-x" data-qk="x" aria-label="Tutup">✕</button></div>
+        <div class="qk-b"><div class="qk-m qk-w qk-sb"><p>Hari tu kamu berhenti di ayat ${S.tanya + 1}.</p><button type="button" class="qk-btn go" data-qk="s">Sambung ayat ${S.tanya + 1} ›</button><button type="button" class="qk-btn" data-qk="m">↻ Mula semula</button></div></div></div>`;
+      return;
+    }
     el.innerHTML = `<div class="qk-in"><div class="qk-h"><span><b>${esc(o.nama)}</b>${n ? `<small>ayat ${S.i + 1} / ${n}</small>` : ''}</span><button type="button" class="qk-x" data-qk="x" aria-label="Tutup">✕</button></div>
       <div class="qk-bar"><i style="width:${n ? ((S.i + 1) / n * 100).toFixed(1) : 0}%"></i></div>
-      <div class="qk-b">${n ? `<div class="qk-m">${isi(A[S.i], S.i + 1)}</div>`
+      ${n ? `<div class="qk-al"><button type="button" data-qk="a" data-st="">🔊 Dengar</button>${A.some(x => x[1].length) ? '<button type="button" data-qk="k">🎯 Kuiz tajwid</button>' : ''}</div>` : ''}
+      <div class="qk-b">${n ? `<div class="qk-m">${bis()}${isi(A[S.i], S.i + 1)}</div>`
         : S.gagal ? '<div class="qk-m qk-w"><p>Tak dapat buka surah. Sambung internet, kemudian cuba lagi.</p><button type="button" class="qk-btn" data-qk="r">↻ Cuba lagi</button></div>'
         : '<div class="qk-m qk-w"><span class="qk-sp"></span><p>Sedang buka surah… <b id="qk-pct">0%</b></p><div class="qk-ld"><i id="qk-ldi"></i></div></div>'}</div>
       <div class="qk-f"><button type="button" class="qk-btn" data-qk="p" ${S.i <= 0 ? 'disabled' : ''}>‹ Sebelum</button>${akhir
         ? `<button type="button" class="qk-btn ok" data-qk="${o.hujung ? 'e' : 'x'}">${esc(o.hujung ? o.hujung.t : '✓ HABIS! Tutup')}</button>`
         : `<button type="button" class="qk-btn go" data-qk="n" ${n ? '' : 'disabled'}>Seterusnya ›</button>`}</div></div>`;
   }
-  function pop(k) {
-    const el = document.getElementById('qkrd'), h = H[k], x = S.A && S.A[S.i]; if (!el || !h || !x) return; popTutup();
+  function pop(k, bs) {
+    const el = document.getElementById('qkrd'), h = H[k], x = bs ? S.B : S.A && S.A[S.i]; if (!el || !h || !x) return; popTutup();
     const d = document.createElement('div'); d.className = 'qk-pop'; d.dataset.qk = 'c';
     d.innerHTML = `<div class="qk-card" role="dialog" aria-modal="true" aria-label="${esc(h[1])}" data-qk="-" style="--c:${h[0]}"><div class="qk-ph"><i></i><h2>${esc(h[1])}</h2></div>
       <div class="qk-ex" lang="ar" dir="rtl">${contoh(x, k)}</div><h3>Apa dia?</h3><p>${esc(h[2])}</p><h3>Macam mana nak baca?</h3><p class="cr">${esc(h[3])}</p>
@@ -126,25 +205,37 @@ window.QKanak = (function () {
     el.appendChild(d); d.querySelector('button').focus({ preventScroll: true });
   }
   function popTutup() { const p = document.querySelector('#qkrd .qk-pop'); if (p) p.remove(); return !!p; }
-  function tanggal() { clearInterval(tmr); const el = document.getElementById('qkrd'); if (el) el.remove(); document.removeEventListener('keydown', kunci); S.o = null; S.ke++; if (fokus && fokus.isConnected) fokus.focus({ preventScroll: true }); fokus = null; }
-  function tutup() { const o = S.o, i = S.A ? S.i : -1; tanggal(); if (o && o.tutup) o.tutup(i); }
-  function kunci(e) { if (e.key === 'Escape' && !popTutup()) tutup(); }
+  function tanggal() { diam(); S.k = null; S.tanya = 0; clearInterval(tmr); const el = document.getElementById('qkrd'); if (el) el.remove(); document.removeEventListener('keydown', kunci); S.o = null; S.ke++; if (fokus && fokus.isConnected) fokus.focus({ preventScroll: true }); fokus = null; }
+  function tutup() { const o = S.o, i = S.A ? S.i : -1; if (o && !o.hujung && S.A && !S.tanya && S.i >= S.A.length - 1) ingatTulis(0); tanggal(); if (o && o.tutup) o.tutup(i); }
+  function kunci(e) { if (e.key !== 'Escape' || popTutup()) return; if (S.k) { S.k = null; lukis(); } else tutup(); }
   function tekan(e) {
     const t = e.target.closest('[data-qk]'); if (!t || !S.o) return; e.stopPropagation();
     const a = t.dataset.qk, n = S.A ? S.A.length : 0;
-    if (a[0] === 'h') return pop(a.slice(2));
+    if (a.slice(0, 2) === 'h:') return pop(a.slice(2), !!t.closest('.qk-bs'));
+    if (a === 'a') return dengar();
+    if (a === 'k') return kuiz();
+    if (a === 'kx') { S.k = null; return lukis(); }
+    if (S.k) {
+      const K = S.k, q = K.L[K.i];
+      if (a.slice(0, 2) === 'j:' && q && !K.pilih) { K.pilih = a.slice(2); if (K.pilih === q.k) K.betul++; lukis(); }
+      else if (a === 'kn' && K.pilih) { K.i++; K.pilih = ''; lukis(); }
+      return;
+    }
+    if (a === 's' || a === 'm') { S.i = a === 's' ? S.tanya : 0; S.tanya = 0; ingatTulis(S.i); return lukis(); }
     if (a === 'c') return void popTutup();
     if (a === 'x') return tutup();
     if (a === 'r') return mula();
-    if (a === 'e') { const f = S.o.hujung.fn; tanggal(); return f(); }
+    if (a === 'e') { const f = S.o.hujung.fn; ingatTulis(0); tanggal(); return f(); }
     if (a === 'p' && S.i > 0) S.i--; else if (a === 'n' && S.i < n - 1) S.i++; else return;
-    lukis();
+    ingatTulis(S.i); lukis();
   }
   function mula() {
     const o = S.o, ke = ++S.ke, t0 = Date.now(); S.A = null; S.gagal = 0; lukis(); clearInterval(tmr);
     tmr = setInterval(() => { const p = Math.min(95, Math.round(95 * (1 - Math.exp(-(Date.now() - t0) / 1500)))), a = document.getElementById('qk-pct'), b = document.getElementById('qk-ldi'); if (a) a.textContent = p + '%'; if (b) b.style.width = p + '%'; }, 120);
-    muat(o.s).catch(e => { if (!o.sandaran) throw e; return o.sandaran(o.s).then(T => T.map(t => [t, [], '', '', ''])); })
-      .then(A => { if (S.ke !== ke) return; S.A = A; S.i = Math.max(0, Math.min(S.i, A.length - 1)); }, () => { if (S.ke === ke) S.gagal = 1; })
+    /* Bismillah = surah 1 ayat 1 dari data yang sama; lambat / gagal = surah tetap dibuka */
+    const B = adaBis() ? Promise.race([muat(1).then(A => A[0], () => o.sandaran ? o.sandaran(1).then(T => [T[0], [], '', '', '']) : null).catch(() => null), new Promise(f => setTimeout(f, 4000, null))]) : null;
+    Promise.all([muat(o.s).catch(e => { if (!o.sandaran) throw e; return o.sandaran(o.s).then(T => T.map(t => [t, [], '', '', ''])); }), B])
+      .then(([A, b]) => { if (S.ke !== ke) return; S.A = A; S.B = b; S.i = Math.max(0, Math.min(S.i, A.length - 1)); const g = S.i ? 0 : ingatBaca(); S.tanya = g > 0 && g < A.length ? g : 0; }, () => { if (S.ke === ke) S.gagal = 1; })
       .then(() => { if (S.ke === ke) { clearInterval(tmr); lukis(); } });
   }
   function buka(o) {
@@ -162,6 +253,13 @@ window.QKanak = (function () {
 .qk-h{display:flex;align-items:center;justify-content:space-between;gap:12px}.qk-h b{font-size:clamp(22px,3.4vw,30px)}.qk-h small{font-size:clamp(16px,2.3vw,20px);color:#9fd8ff;margin-left:10px;white-space:nowrap}
 .qk-x{flex:none;width:56px;height:56px;border-radius:50%;border:2px solid #3fe0ff;background:transparent;color:#fff;font-size:24px;padding:0}
 .qk-bar,.qk-ld{flex:none;height:12px;border-radius:8px;background:#13306a;margin:12px 0;overflow:hidden}.qk-bar i,.qk-ld i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fe0ff,#3ddc84);transition:width .25s}
+.qk-al{flex:none;display:flex;gap:10px;margin-bottom:10px}.qk-al button{position:relative;overflow:hidden;flex:1;min-height:56px;border-radius:18px;border:2px solid #2c5aa8;background:#0d2350;color:#fff;font-size:clamp(16px,2.4vw,21px);font-weight:700;padding:4px 10px}
+.qk-al i{position:absolute;left:0;bottom:0;height:6px;width:0;background:linear-gradient(90deg,#3fe0ff,#3ddc84);transition:width .15s}.qk-al [data-st=main]{border-color:#3ddc84}.qk-al [data-st=gagal]{border-color:#ffa24a}.qkrd .qk-sp.k{width:20px;height:20px;border-width:3px;margin:0 8px 0 0;vertical-align:-4px}
+.qk-bs{text-align:center;margin-bottom:6px;padding-bottom:8px;border-bottom:2px solid #13306a}.qkrd .qk-bs p{font:400 clamp(28px,4.8vw,42px)/1.9 "KFGQPC Hafs",Amiri,"Geeza Pro",serif;color:#fff}.qk-bs .qk-c{cursor:pointer}.qk-bs small{font-size:clamp(15px,2.1vw,19px);color:#ffe08a}
+.qk-sb .qk-btn{display:block;width:100%}.qkrd .qk-t{text-align:center;font-size:clamp(21px,3.2vw,28px);font-weight:700}.qkrd .qk-t.s{font-size:clamp(16px,2.2vw,19px);font-weight:400;color:#9fd8ff}
+.qk-kz .qk-c{color:#ffe14d!important}.qk-kz .qk-no{color:#7fa6e0}.qkrd .qk-kz .qk-ar{font-size:clamp(46px,9vw,84px)}.qk-op{display:grid;gap:12px;margin:16px auto 0;max-width:620px}.qk-op .qk-btn:disabled{opacity:.45}.qk-op .qk-btn.ok:disabled,.qk-op .qk-btn.no:disabled{opacity:1}.qk-btn.no{background:#8e2334;border-color:#ff8b98}
+.qk-jw{max-width:620px;margin:16px auto 0;background:#0d2350;border:3px solid #ffa24a;border-radius:20px;padding:14px 18px;font-size:clamp(18px,2.7vw,23px);line-height:1.4}.qk-jw.y{border-color:#3ddc84}
+.qk-bt{font-size:clamp(44px,8vw,68px);line-height:1.2;color:#1d3f7c;white-space:nowrap}.qk-bt .y{color:#ffd45e}
 .qk-b{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex}.qk-m{width:100%;margin:auto;padding:4px 0 18px}
 .qkrd .qk-ar{font-family:"KFGQPC Hafs",Amiri,"Geeza Pro",serif;font-weight:400;font-size:clamp(38px,7.4vw,66px);line-height:1.95;text-align:center;color:#fff}
 .qkrd .qk-ar.m{font-size:clamp(34px,6.2vw,54px)}.qkrd .qk-ar.s{font-size:clamp(31px,5.2vw,46px)}.qkrd .qk-ar.xs{font-size:clamp(29px,4.6vw,40px)}
