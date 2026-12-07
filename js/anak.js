@@ -1,7 +1,7 @@
 /* Mod Kanak-kanak (6 Dis 2026, design A "Misi Bintang" pilihan Mira): ibu bapa tambah anak sendiri, sesi murajaah di phone ibu bapa.
    Data dalam profil ibu bapa (nampak semua ahli keluarga, keputusan Mira): prof/<uid>.anak = [{
      id, n (nama), av (emoji), s: [nombor surah], q: 3|5 soalan, hint: 1|0, st: jumlah bintang,
-     log: {tarikh: bil sesi} (90 hari), lemah: {'s:a': {c: 0..2, due}} (ayat jawapan), hero: 'maliq' (sambung Hero Maliq) }]
+     log: {tarikh: bil sesi} (90 hari), mq: {surah: tarikh habis baca Muqaddam}, lemah: {'s:a': {c: 0..2, due}} (ayat jawapan), hero: 'maliq' (sambung Hero Maliq) }]
    Ayat lemah: Ulang = esok; Boleh 3 kali = buang (jarak 1, 3, 7 hari), sama macam Hero Maliq.
    Hero Maliq: Mac mini (jambatan_journal.py) tulis prof/<bot>.hero.maliq {s, ak, lemah, rv}; baca log anak hero:'maliq' untuk mata Hero.
    Teks ayat dari data mushaf Murajaah (MJ.loadS / MJ.ay), tiada Arab ditaip. */
@@ -10,6 +10,9 @@ window.JIAnak = function (C, MJ) {
   const { DB, S, esc, render, openSheet, closeSheet, toast, today, ymd } = C;
   const AV = ['🌙', '⭐', '🚀', '🦁', '🐱', '🌷', '🦋', '🐳', '🦄', '🐢'];
   const ASAS = [1].concat(Array.from({ length: 37 }, (_, i) => 78 + i));   // Al-Fatihah + Juz 30
+  /* Muqaddam (8 Dis 2026, Mira: gaya dashboard Muqaddam Maliq di Home Syafiq): Al-Fatihah, kemudian An-Nas hingga An-Naba'. [surah, nama, ayat]
+     TAK ditulis ke `log`: log anak hero:'maliq' jadi Hero Points melalui jambatan. Pelekat dan hari berturut kira log + mq. */
+  const MQ = [[1,'Al-Fatihah',7],[114,'An-Nas',6],[113,'Al-Falaq',5],[112,'Al-Ikhlas',4],[111,'Al-Masad',5],[110,'An-Nasr',3],[109,'Al-Kafirun',6],[108,'Al-Kauthar',3],[107,"Al-Ma'un",7],[106,'Quraisy',4],[105,'Al-Fil',5],[104,'Al-Humazah',9],[103,"Al-'Asr",3],[102,'At-Takathur',8],[101,"Al-Qari'ah",11],[100,"Al-'Adiyat",11],[99,'Az-Zalzalah',8],[98,'Al-Bayyinah',8],[97,'Al-Qadr',5],[96,"Al-'Alaq",19],[95,'At-Tin',8],[94,'Asy-Syarh',8],[93,'Ad-Duha',11],[92,'Al-Lail',21],[91,'Asy-Syams',15],[90,'Al-Balad',20],[89,'Al-Fajr',30],[88,'Al-Ghasyiyah',26],[87,"Al-A'la",19],[86,'At-Tariq',17],[85,'Al-Buruj',22],[84,'Al-Insyiqaq',25],[83,'Al-Mutaffifin',36],[82,'Al-Infitar',19],[81,'At-Takwir',29],[80,"'Abasa",42],[79,"An-Nazi'at",46],[78,"An-Naba'",40]], MQ_HARI = 3;
   const tambah = (t, n) => { const d = new Date(t + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
   const senarai = uid => { const a = (DB.get('prof/' + uid) || {}).anak; return Array.isArray(a) ? a : []; };
   const simpan = list => DB.merge('prof/' + S.uid, { anak: list });
@@ -17,7 +20,27 @@ window.JIAnak = function (C, MJ) {
   const kemas = (id, fn) => { const l = senarai(S.uid).map(a => Object.assign({}, a)), a = l.find(x => x.id === id); if (!a) return; fn(a); simpan(l); return a; };
   const heroData = () => { const b = DB.list('prof/').find(p => p.bot && p.hero && p.hero.maliq); return b ? b.hero.maliq : null; };
   function streak(log) { log = log || {}; let n = 0, t = today(); if (!log[t]) t = tambah(t, -1); while (log[t]) { n++; t = tambah(t, -1); } return n; }
-  const umur = a => (a.s || []).length + ' surah · ' + streak(a.log) + ' hari berturut';
+  const mqN = a => MQ.filter(x => (a.mq || {})[x[0]]).length;
+  const aktif = a => { const o = Object.assign({}, a.log); Object.values(a.mq || {}).forEach(t => { o[t] = o[t] || 1; }); return o; };
+  const mqHari = a => { const M = a.mq || {}, t = today(), dah = MQ.filter(x => M[x[0]] === t); return MQ.filter(x => dah.includes(x) || MQ.filter(y => !M[y[0]]).slice(0, Math.max(0, MQ_HARI - dah.length)).includes(x)); };
+  const umur = a => 'Muqaddam ' + mqN(a) + ' / ' + MQ.length + ' · ' + streak(aktif(a)) + ' hari berturut';
+  function muqaddam(a) {
+    const M = a.mq || {}, t = today(), n = mqN(a), tot = MQ.length, L = mqHari(a), rd = L.filter(x => M[x[0]]).length, nx = L.find(x => !M[x[0]]), id = esc(a.id);
+    const av = `<span class="ak-av">${esc(a.av || '⭐')}</span>`, dots = `<span class="akm-dots" aria-hidden="true">${L.map(x => `<i class="${M[x[0]] ? 'on' : ''}"></i>`).join('')}</span>`;
+    return [`<div class="akm-top"><div><h2>Muqaddam</h2><b>${n} / ${tot} surah</b></div><span class="akm-bar"><i style="width:${(n / tot * 100).toFixed(1)}%"></i></span></div>
+      ${nx && rd < MQ_HARI ? `<button class="akm-now" data-act="akBaca" data-id="${id}" data-n="${nx[0]}">${av}<span class="akm-nt"><small>${rd ? 'SAMBUNG BACA' : 'JOM BACA HARI NI'}</small><b>${esc(nx[1])}</b>${dots}<em>${rd} / ${L.length} surah hari ni</em></span><span class="akm-go">${rd ? 'SAMBUNG' : 'MULA'} ›</span></button>`
+        : `<div class="akm-now">${av}<span class="akm-nt"><small>${n >= tot ? 'KHATAM MUQADDAM!' : 'HEBAT!'}</small><b>${n >= tot ? 'MasyaAllah, ' + esc(a.n) + '!' : 'Hari ni dah siap ✓'}</b>${n >= tot ? '' : dots + '<em>Esok sambung lagi</em>'}</span></div>`}`,
+      `<div class="akm-grid">${MQ.map((x, i) => { const d = M[x[0]], now = !d && L.includes(x); return `<button class="akm-card ${d ? 'done' : now ? 'now' : 'lock'}" data-act="akBaca" data-id="${id}" data-n="${x[0]}"><span class="akm-no">${d ? '✓' : i + 1}</span><span class="akm-ct"><b>${esc(x[1])}</b><small>${x[2]} ayat · ${d === t ? 'dah baca hari ni' : d ? 'dah baca' : now ? 'baca hari ni' : 'belum'}</small></span></button>`; }).join('')}</div>`];
+  }
+  function bacaMq(id, n) {
+    const a = cari(id), x = MQ.find(y => y[0] === n); if (!a) return;
+    QKanak.buka({ s: n, nama: x ? x[1] : MJ.sname(n), ingat: 'j:' + id + ':' + n, sandaran: s => MJ.loadS(s).then(A => A.map(v => v[0])),
+      hujung: x && !(a.mq || {})[n] ? { t: '✓ DAH BACA SURAH NI', fn: () => {
+        const b = kemas(id, k => { k.mq = Object.assign({}, k.mq); k.mq[n] = k.mq[n] || today(); }); render(); if (!b) return;
+        const L = mqHari(b), nx = L.find(y => !b.mq[y[0]]);   // 3 surah sehari: terus buka surah seterusnya
+        if (nx) bacaMq(id, nx[0]); else toast(mqN(b) >= MQ.length ? 'Khatam Muqaddam! MasyaAllah' : 'Muqaddam hari ni dah siap ✓');
+      } } : null });
+  }
   const bintang = (n, cls) => `<svg class="ak-st ${cls || ''}" viewBox="-25 -25 50 50" aria-hidden="true"><use href="#ak-star"/></svg>`.repeat(n);
   const DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="ak-star" d="m0-24 7 15 17 2-12 12 3 17L0 14l-15 8 3-17-12-12 17-2Z" stroke-linejoin="round"/></defs></svg>';
   const LANGIT = `<svg class="ak-art" viewBox="0 0 340 180" aria-hidden="true"><circle cx="170" cy="88" r="70" fill="#574984" opacity=".42"/><ellipse cx="170" cy="85" rx="138" ry="36" transform="rotate(-18 170 85)" fill="none" stroke="#b9acf0" stroke-dasharray="3 7"/><path d="M-43 42V-3Q-43-34 0-63Q43-34 43-3V42Z" transform="translate(170 100)" fill="#28345e" stroke="#ffd792" stroke-width="2"/><path d="M178 61a27 27 0 1 0 17 39 24 24 0 0 1-17-39" fill="#ffd792"/>${[[64, 58, .65], [270, 79, .75], [108, 130, .35], [230, 34, .33], [295, 124, .28], [38, 113, .25]].map(([x, y, s]) => `<use href="#ak-star" transform="translate(${x} ${y}) scale(${s})" fill="#ffd792"/>`).join('')}</svg>`;
@@ -32,23 +55,24 @@ window.JIAnak = function (C, MJ) {
     const l = senarai(uid), sendiri = uid === S.uid;
     if (!sendiri && !l.length) return '';
     return `<div class="ak-box">${DEFS}<div class="ak-top"><span class="lbl">${sendiri ? 'Anak saya' : 'Anak'}</span><span class="ak-tag">Mod Kanak-kanak</span></div>
-      ${l.map(a => kad(a, uid)).join('') || '<p class="sm">Tambah anak untuk murajaah surah bersama. Kemajuan anak nampak pada semua ahli keluarga.</p>'}
+      ${l.map(a => kad(a, uid)).join('') || '<p class="sm">Tambah anak untuk baca Muqaddam dan murajaah bersama. Kemajuan anak nampak pada semua ahli keluarga.</p>'}
       ${sendiri ? '<button class="ak-btn" data-act="akTambah">+ Tambah anak</button>' : ''}</div>`;
   }
 
   /* ---------- helaian anak (ibu bapa) ---------- */
   function shAnak(o) {
     const a = cari(o.id); if (!a) return '';
-    const minggu = weekRow(a.log);
+    const minggu = weekRow(aktif(a)), [mqAtas, mqGrid] = muqaddam(a);
     const lem = Object.keys(a.lemah || {}).sort();
     return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Keluarga</button><span class="ak-tag">Mod Kanak-kanak</span></div>
       <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>
-      <button class="ak-btn" data-act="akMula" data-id="${esc(a.id)}">Mula misi · ${a.q || 3} soalan</button>
-      ${(a.s || []).length ? `<div class="ak-card"><span class="lbl">Baca Al-Quran</span><p class="ak-sur">Warna tajwid, rumi dan makna.</p><div class="ak-chips">${a.s.map(n => `<button class="ak-chip" data-act="akBaca" data-id="${esc(a.id)}" data-n="${n}">📖 ${esc(MJ.sname(n))}</button>`).join('')}</div></div>` : ''}
+      ${(a.s || []).length ? `<button class="ak-btn" data-act="akMula" data-id="${esc(a.id)}">Misi hafalan · ${a.q || 3} soalan</button>` : ''}
+      ${mqAtas}
       ${minggu}
-      <div class="ak-card"><span class="lbl">Surah ${esc(a.n)} (${(a.s || []).length})</span><p class="ak-sur">${(a.s || []).map(n => esc(MJ.sname(n))).join(' · ') || 'Belum pilih surah.'}</p></div>
+      ${(a.s || []).length ? `<div class="ak-card"><span class="lbl">Surah hafalan ${esc(a.n)} (${a.s.length})</span><div class="ak-chips">${a.s.map(n => `<button class="ak-chip" data-act="akBaca" data-id="${esc(a.id)}" data-n="${n}">📖 ${esc(MJ.sname(n))}</button>`).join('')}</div></div>` : ''}
       ${lem.length ? `<div class="ak-card"><span class="lbl">Ayat nak diulang</span><p class="ak-sur">${lem.map(k => { const [s, x] = k.split(':'); return esc(MJ.sname(+s)) + ' ' + x; }).join(' · ')}</p></div>` : ''}
-      <button class="ak-btn ghost" data-act="akUbah" data-id="${esc(a.id)}">Ubah tetapan</button></div>`;
+      <button class="ak-btn ghost" data-act="akUbah" data-id="${esc(a.id)}">Ubah tetapan</button>
+      <span class="lbl">Semua surah Muqaddam</span>${mqGrid}</div>`;
   }
   function weekRow(log) {
     log = log || {}; const d = new Date(today() + 'T00:00:00'), mon = tambah(today(), -((d.getDay() + 6) % 7));
@@ -59,8 +83,8 @@ window.JIAnak = function (C, MJ) {
     const a = senarai(o.u).find(x => x.id === o.id); if (!a) return '';
     const p = DB.get('prof/' + o.u) || {};
     return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Kembali</button><span class="ak-tag">Anak ${esc(p.name || '')}</span></div>
-      <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>${weekRow(a.log)}
-      <div class="ak-card"><span class="lbl">Surah</span><p class="ak-sur">${(a.s || []).map(n => esc(MJ.sname(n))).join(' · ') || '-'}</p></div></div>`;
+      <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>${weekRow(aktif(a))}
+      ${(a.s || []).length ? `<div class="ak-card"><span class="lbl">Surah hafalan</span><p class="ak-sur">${a.s.map(n => esc(MJ.sname(n))).join(' · ')}</p></div>` : ''}</div>`;
   }
 
   /* borang tambah / ubah anak */
@@ -71,10 +95,10 @@ window.JIAnak = function (C, MJ) {
     return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="akBatal">‹ Batal</button><span class="ak-tag">${o.id ? 'Ubah' : 'Tambah'} anak</span></div>
       <div class="ak-card"><label class="lbl" for="ak-n">Nama</label><input id="ak-n" class="ak-in" maxlength="24" value="${esc(f.n)}" autocomplete="off">
         <span class="lbl">Ikon</span><div class="ak-avs">${AV.map(v => `<button class="${v === f.av ? 'on' : ''}" data-act="akAv" data-v="${v}">${v}</button>`).join('')}</div></div>
-      <div class="ak-card"><span class="lbl">Surah yang dihafal (${f.s.length})</span>
+      ${o.id ? `<div class="ak-card"><span class="lbl">Surah hafalan untuk misi (${f.s.length})</span>
         ${h && f.hero === 'maliq' && (h.s || []).length ? '<button class="ak-btn ghost" data-act="akHeroS">Ambil surah dari Hero Maliq</button>' : ''}
         <div class="ak-chips">${ASAS.map(chip).join('')}${lain.map(chip).join('')}</div>
-        <select class="ak-in" data-ch="akSL"><option value="">+ Surah lain…</option>${(MJ.M.idx ? MJ.M.idx.s : []).filter(x => !ASAS.includes(x.n) && !f.s.includes(x.n)).map(x => `<option value="${x.n}">${x.n}. ${esc(x.t)}</option>`).join('')}</select></div>
+        <select class="ak-in" data-ch="akSL"><option value="">+ Surah lain…</option>${(MJ.M.idx ? MJ.M.idx.s : []).filter(x => !ASAS.includes(x.n) && !f.s.includes(x.n)).map(x => `<option value="${x.n}">${x.n}. ${esc(x.t)}</option>`).join('')}</select></div>` : ''}
       <div class="ak-card"><span class="lbl">Setiap misi</span><div class="ak-row">${[3, 5].map(n => `<button class="ak-chip ${f.q === n ? 'on' : ''}" data-act="akQ" data-n="${n}">${n} soalan</button>`).join('')}</div>
         <button class="ak-row ak-tg" data-act="akHint"><span class="grow">Butang petunjuk (perkataan pertama)</span><span class="tog ${f.hint ? 'on' : ''}"></span></button>
         ${admin ? `<button class="ak-row ak-tg" data-act="akHero"><span class="grow">Sambung Hero Maliq (Home Syafiq)<small>Murajaah di sini dapat Hero Points</small></span><span class="tog ${f.hero ? 'on' : ''}"></span></button>` : ''}</div>
@@ -111,9 +135,9 @@ window.JIAnak = function (C, MJ) {
     if (m.step === 'end') {
       const ok = m.res.filter(r => r).length, sv = m.sv.filter(Boolean).length, n = Math.max(1, Math.min(3, Math.round((ok + sv) / (tot + m.sv.length) * 3)));
       return `<div class="in full ak">${DEFS}${top}<svg class="ak-art big" viewBox="0 0 340 180" role="img" aria-label="${n} bintang"><circle cx="170" cy="93" r="84" fill="#4d4079"/><circle cx="170" cy="93" r="70" fill="none" stroke="#b7a3ee" stroke-dasharray="2 7"/>${[[92, 94, -16, 1.1, 1], [170, 68, 0, 1.65, 2], [248, 94, 16, 1.1, 3]].map(([x, y, r, s, k]) => `<use href="#ak-star" transform="translate(${x} ${y}) rotate(${r}) scale(${s})" fill="${k <= n ? '#ffd792' : '#3a3466'}" stroke="#ffd79266"/>`).join('')}</svg>
-        <h2 class="ak-h2">MasyaAllah, ${esc(a.n)}!</h2><p class="ak-res">${ok} / ${tot} ayat boleh · +${n} ★ · ${streak(a.log)} hari berturut</p>
+        <h2 class="ak-h2">MasyaAllah, ${esc(a.n)}!</h2><p class="ak-res">${ok} / ${tot} ayat boleh · +${n} ★ · ${streak(aktif(a))} hari berturut</p>
         ${m.res.length - ok ? `<p class="ak-res soft">${m.res.length - ok} ayat akan diulang esok.</p>` : ''}
-        ${weekRow(a.log)}<button class="ak-btn" data-act="akKeluar">Siap</button></div>`;
+        ${weekRow(aktif(a))}<button class="ak-btn" data-act="akKeluar">Siap</button></div>`;
     }
     const v = MJ.ay(q.s, q.a + 1), pv = MJ.ay(q.s, q.a);
     if (m.step === 'surah') {
@@ -180,7 +204,7 @@ window.JIAnak = function (C, MJ) {
       simpan(l); S.akF = null; toast('Disimpan'); openSheet('akAnak', { id: tid });
     },
     akBuang(el) { const a = cari(el.dataset.id); if (!a || !confirm('Buang ' + a.n + ' dan semua bintangnya?')) return; simpan(senarai(S.uid).filter(x => x.id !== a.id)); S.akF = null; closeSheet(); toast('Dibuang'); },
-    akBaca(el) { const n = +el.dataset.n; MJ.loadIdx().catch(() => {}).then(() => QKanak.buka({ s: n, nama: MJ.sname(n), ingat: 'j:' + el.dataset.id + ':' + n, sandaran: s => MJ.loadS(s).then(A => A.map(x => x[0])) })); },
+    akBaca(el) { const n = +el.dataset.n, id = el.dataset.id; MJ.loadIdx().catch(() => {}).then(() => bacaMq(id, n)); },
     akMula(el) { return mula(el.dataset.id); },
     akHintOn() { S.ak.hint = 1; render(); },
     akAns() { S.ak.ans = 1; render(); },

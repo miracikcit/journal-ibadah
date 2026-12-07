@@ -479,3 +479,17 @@ html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:
 .gw.pu-on .gw-p{border-top-color:#ffd79233}.gw.pu-on .gw-p .c,.gw.pu-on .go2{color:#ffd792}
 .gw.pu-on .tog{--on-pine:#ffd792}.gw.pu-on .tog.on::after{background:#3f2c0b}
 .gw .ber{font:700 28px/1.1 var(--body);letter-spacing:.14em;color:#ffd792}
+
+/* Muqaddam anak (8 Dis 2026): gaya sama dashboard Muqaddam Maliq (Home Syafiq .hf*) */
+.ak .akm-top,.ak .akm-now,.ak .akm-card{background:#0d2350;color:#f2f8ff;border:2px solid #2c5aa8;border-radius:22px;font-family:Fredoka,Nunito,"DM Sans",sans-serif;text-align:left}
+.ak .akm-top{padding:14px 16px}.akm-top div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.ak .akm-top h2{margin:0;font:800 25px/1.15 Nunito,"DM Sans",sans-serif;color:#fff}.akm-top b{font-size:17px;color:#ffd45e}
+.akm-bar{display:block;height:12px;border-radius:8px;background:#13306a;overflow:hidden;margin-top:11px}.akm-bar i{display:block;height:100%;background:linear-gradient(90deg,#3fe0ff,#3ddc84)}
+.ak .akm-now{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:14px;border-color:#ffb547;background:linear-gradient(120deg,#123a86,#0d2350)}
+.akm-now .ak-av{width:72px;height:72px;font-size:40px}.akm-nt{flex:1;min-width:0;display:grid;gap:5px}.akm-nt small{font-size:14px;font-weight:700;color:#ffd45e}.akm-nt b{font-size:26px;line-height:1.1;overflow-wrap:anywhere}.akm-nt em{font-style:normal;font-size:15px;color:#9fd8ff}
+.akm-go{width:100%;text-align:center;background:linear-gradient(180deg,#ffb547,#ff8a00);color:#1a1200;font-weight:800;font-size:19px;border-radius:18px;padding:14px}
+.akm-dots{display:flex;flex-wrap:wrap;gap:5px}.akm-dots i{width:13px;height:13px;border-radius:50%;background:#1d3f7c;border:1px solid #3c6cc0}.akm-dots i.on{background:#3ddc84;border-color:#3ddc84}
+.akm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px}
+.ak .akm-card{display:flex;align-items:center;gap:13px;padding:11px 14px;min-height:80px;width:100%}.ak .akm-card.now{border-color:#3fe0ff}.ak .akm-card.done{border-color:#ffd45e}.ak .akm-card.lock{background:#0a1a3c;border-color:#1d3f7c}
+.akm-no{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:700;background:#13306a;color:#fff}.akm-card.now .akm-no{background:#1c66c9}.akm-card.done .akm-no{background:#ffd45e;color:#1a1200}
+.akm-ct{min-width:0;display:grid;gap:4px}.akm-ct b{font-size:19px;line-height:1.15}.akm-ct small{font-size:14px;color:#9fd8ff}.akm-card.done small{color:#ffd45e}
+.notis .nx{display:grid;place-items:center;padding:0;line-height:1}
