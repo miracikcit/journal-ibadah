@@ -44,6 +44,7 @@ window.JIAnak = function (C, MJ) {
     return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Keluarga</button><span class="ak-tag">Mod Kanak-kanak</span></div>
       <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>
       <button class="ak-btn" data-act="akMula" data-id="${esc(a.id)}">Mula misi · ${a.q || 3} soalan</button>
+      ${(a.s || []).length ? `<div class="ak-card"><span class="lbl">Baca Al-Quran</span><p class="ak-sur">Warna tajwid, rumi dan makna.</p><div class="ak-chips">${a.s.map(n => `<button class="ak-chip" data-act="akBaca" data-n="${n}">📖 ${esc(MJ.sname(n))}</button>`).join('')}</div></div>` : ''}
       ${minggu}
       <div class="ak-card"><span class="lbl">Surah ${esc(a.n)} (${(a.s || []).length})</span><p class="ak-sur">${(a.s || []).map(n => esc(MJ.sname(n))).join(' · ') || 'Belum pilih surah.'}</p></div>
       ${lem.length ? `<div class="ak-card"><span class="lbl">Ayat nak diulang</span><p class="ak-sur">${lem.map(k => { const [s, x] = k.split(':'); return esc(MJ.sname(+s)) + ' ' + x; }).join(' · ')}</p></div>` : ''}
@@ -117,14 +118,14 @@ window.JIAnak = function (C, MJ) {
     const v = MJ.ay(q.s, q.a + 1), pv = MJ.ay(q.s, q.a);
     if (m.step === 'surah') {
       const pick = m.pick, opts = m.opts, betul = pick === q.s || MJ.kembar(q.s, q.a + 1).includes(pick);
-      return `<div class="in full ak">${DEFS}${top}${LANGIT}<h2 class="ak-h2">Surah apa ni?</h2>${v ? `<div class="ak-ayah ans"><div class="mq">${esc(v[0])}</div></div>` : ''}
+      return `<div class="in full ak">${DEFS}${top}${LANGIT}<h2 class="ak-h2">Surah apa ni?</h2>${v ? `<div class="ak-ayah ans"><div class="mq" data-no="${QKanak.nom(q.a + 1)}">${esc(v[0])}</div></div>` : ''}
         <div class="ak-ans">${opts.map(n => `<button class="${pick ? (n === q.s || (n === pick && betul) ? 'ok' : n === pick ? 'no' : '') : ''}" ${pick ? 'disabled' : ''} data-act="akSurah" data-n="${n}"><b>${esc(MJ.sname(n))}</b><span class="mq-sm">${esc((MJ.sinfo(n) || {}).ar || '')}</span></button>`).join('')}</div>
         ${pick ? `<p class="ak-res">${betul ? 'Betul! ⭐' : 'Ini surah ' + esc(MJ.sname(q.s))}</p><button class="ak-btn" data-act="akNext">${m.i + 1 < tot ? 'Seterusnya' : 'Lihat bintang'}</button>` : ''}</div>`;
     }
     return `<div class="in full ak">${DEFS}${top}<div class="ak-stars3">${bintang(1, 's')}${bintang(1)}${bintang(1, 's')}</div>
       <h2 class="ak-h2">Sambung ayat ni!</h2>
-      <div class="ak-ayah"><div class="mq">${pv ? esc(pv[0]) : ''}</div></div>
-      ${m.ans && v ? `<div class="ak-ayah ans"><span class="lbl">Ayat seterusnya</span><div class="mq">${esc(v[0])}</div></div>`
+      <div class="ak-ayah"><div class="mq" data-no="${QKanak.nom(q.a)}">${pv ? esc(pv[0]) : ''}</div></div>
+      ${m.ans && v ? `<div class="ak-ayah ans"><span class="lbl">Ayat seterusnya</span><div class="mq" data-no="${QKanak.nom(q.a + 1)}">${esc(v[0])}</div></div>`
         : m.hint && v ? `<div class="ak-hint mq">${esc(MJ.kata1(v[0]))} …</div>` : ''}
       <div class="ak-row c">${a.hint !== 0 && !m.hint && !m.ans ? '<button class="ak-chip" data-act="akHintOn">💡 Petunjuk</button>' : ''}${!m.ans ? '<button class="ak-chip" data-act="akAns">Tengok jawapan</button>' : ''}</div>
       <div class="ak-act"><button class="ak-btn" data-act="akJawab" data-r="1">✓ Boleh!</button><button class="ak-btn ghost" data-act="akJawab" data-r="0">↻ Ulang</button></div></div>`;
@@ -179,6 +180,7 @@ window.JIAnak = function (C, MJ) {
       simpan(l); S.akF = null; toast('Disimpan'); openSheet('akAnak', { id: tid });
     },
     akBuang(el) { const a = cari(el.dataset.id); if (!a || !confirm('Buang ' + a.n + ' dan semua bintangnya?')) return; simpan(senarai(S.uid).filter(x => x.id !== a.id)); S.akF = null; closeSheet(); toast('Dibuang'); },
+    akBaca(el) { const n = +el.dataset.n; MJ.loadIdx().catch(() => {}).then(() => QKanak.buka({ s: n, nama: MJ.sname(n), sandaran: s => MJ.loadS(s).then(A => A.map(x => x[0])) })); },
     akMula(el) { return mula(el.dataset.id); },
     akHintOn() { S.ak.hint = 1; render(); },
     akAns() { S.ak.ans = 1; render(); },
