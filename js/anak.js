@@ -20,24 +20,31 @@ window.JIAnak = function (C, MJ) {
   const kemas = (id, fn) => { const l = senarai(S.uid).map(a => Object.assign({}, a)), a = l.find(x => x.id === id); if (!a) return; fn(a); simpan(l); return a; };
   const heroData = () => { const b = DB.list('prof/').find(p => p.bot && p.hero && p.hero.maliq); return b ? b.hero.maliq : null; };
   function streak(log) { log = log || {}; let n = 0, t = today(); if (!log[t]) t = tambah(t, -1); while (log[t]) { n++; t = tambah(t, -1); } return n; }
-  const mqN = a => MQ.filter(x => (a.mq || {})[x[0]]).length;
-  const aktif = a => { const o = Object.assign({}, a.log); Object.values(a.mq || {}).forEach(t => { o[t] = o[t] || 1; }); return o; };
-  const mqHari = a => { const M = a.mq || {}, t = today(), dah = MQ.filter(x => M[x[0]] === t); return MQ.filter(x => dah.includes(x) || MQ.filter(y => !M[y[0]]).slice(0, Math.max(0, MQ_HARI - dah.length)).includes(x)); };
+  /* 8 Dis 2026 (Mira): Muqaddam disambung dua hala dengan Home Syafiq untuk anak hero:'maliq'. a.mq = dibaca di sini, hero.mq = dibaca di Home Syafiq (tak disalin ke a.mq) */
+  const mqM = a => Object.assign({}, a.hero === 'maliq' ? (heroData() || {}).mq : null, a.mq);
+  const mqN = a => { const M = mqM(a); return MQ.filter(x => M[x[0]]).length; };
+  /* anak pentadbir bernama Maliq disambung sendiri (sekali; togol yang Mira tutup disimpan '' dan tak dihidupkan semula) */
+  function sambung(id) {
+    const a = cari(id), l = senarai(S.uid);
+    if (a && a.hero === undefined && /^maliq$/i.test(String(a.n).trim()) && (DB.get('prof/' + S.uid) || {}).admin && !l.some(x => x.hero === 'maliq')) kemas(id, k => { k.hero = 'maliq'; });
+  }
+  const aktif = a => { const o = Object.assign({}, a.log); Object.values(mqM(a)).forEach(t => { o[t] = o[t] || 1; }); return o; };
+  const mqHari = a => { const M = mqM(a), t = today(), dah = MQ.filter(x => M[x[0]] === t); return MQ.filter(x => dah.includes(x) || MQ.filter(y => !M[y[0]]).slice(0, Math.max(0, MQ_HARI - dah.length)).includes(x)); };
   const umur = a => 'Muqaddam ' + mqN(a) + ' / ' + MQ.length + ' · ' + streak(aktif(a)) + ' hari berturut';
   function muqaddam(a) {
-    const M = a.mq || {}, t = today(), n = mqN(a), tot = MQ.length, L = mqHari(a), rd = L.filter(x => M[x[0]]).length, nx = L.find(x => !M[x[0]]), id = esc(a.id);
+    const M = mqM(a), t = today(), n = mqN(a), tot = MQ.length, L = mqHari(a), rd = L.filter(x => M[x[0]]).length, nx = L.find(x => !M[x[0]]), id = esc(a.id);
     const av = `<span class="ak-av">${esc(a.av || '⭐')}</span>`, dots = `<span class="akm-dots" aria-hidden="true">${L.map(x => `<i class="${M[x[0]] ? 'on' : ''}"></i>`).join('')}</span>`;
     return [`<div class="akm-top"><div><h2>Muqaddam</h2><b>${n} / ${tot} surah</b></div><span class="akm-bar"><i style="width:${(n / tot * 100).toFixed(1)}%"></i></span></div>
       ${nx && rd < MQ_HARI ? `<button class="akm-now" data-act="akBaca" data-id="${id}" data-n="${nx[0]}">${av}<span class="akm-nt"><small>${rd ? 'SAMBUNG BACA' : 'JOM BACA HARI NI'}</small><b>${esc(nx[1])}</b>${dots}<em>${rd} / ${L.length} surah hari ni</em></span><span class="akm-go">${rd ? 'SAMBUNG' : 'MULA'} ›</span></button>`
         : `<div class="akm-now">${av}<span class="akm-nt"><small>${n >= tot ? 'KHATAM MUQADDAM!' : 'HEBAT!'}</small><b>${n >= tot ? 'MasyaAllah, ' + esc(a.n) + '!' : 'Hari ni dah siap ✓'}</b>${n >= tot ? '' : dots + '<em>Esok sambung lagi</em>'}</span></div>`}`,
-      `<div class="akm-grid">${MQ.map((x, i) => { const d = M[x[0]], now = !d && L.includes(x); return `<button class="akm-card ${d ? 'done' : now ? 'now' : 'lock'}" data-act="akBaca" data-id="${id}" data-n="${x[0]}"><span class="akm-no">${d ? '✓' : i + 1}</span><span class="akm-ct"><b>${esc(x[1])}</b><small>${x[2]} ayat · ${d === t ? 'dah baca hari ni' : d ? 'dah baca' : now ? 'baca hari ni' : 'belum'}</small></span></button>`; }).join('')}</div>`];
+      `<div class="akm-grid">${MQ.map((x, i) => { const d = M[x[0]], now = !d && L.includes(x); return `<button class="akm-card ${d ? 'done' : now ? 'now' : 'lock'}" data-act="akBaca" data-id="${id}" data-n="${x[0]}"><span class="akm-no">${d ? '✓' : i + 1}</span><span class="akm-ct"><b>${esc(x[1])}</b><small>${x[2]} ayat${d ? '<br>dah baca' : now ? '<br>hari ni' : ''}</small></span></button>`; }).join('')}</div>`];
   }
   function bacaMq(id, n) {
     const a = cari(id), x = MQ.find(y => y[0] === n); if (!a) return;
     QKanak.buka({ s: n, nama: x ? x[1] : MJ.sname(n), ingat: 'j:' + id + ':' + n, sandaran: s => MJ.loadS(s).then(A => A.map(v => v[0])),
-      hujung: x && !(a.mq || {})[n] ? { t: '✓ DAH BACA SURAH NI', fn: () => {
+      hujung: x && !mqM(a)[n] ? { t: '✓ DAH BACA SURAH NI', fn: () => {
         const b = kemas(id, k => { k.mq = Object.assign({}, k.mq); k.mq[n] = k.mq[n] || today(); }); render(); if (!b) return;
-        const L = mqHari(b), nx = L.find(y => !b.mq[y[0]]);   // 3 surah sehari: terus buka surah seterusnya
+        const L = mqHari(b), nx = L.find(y => !mqM(b)[y[0]]);   // 3 surah sehari: terus buka surah seterusnya
         if (nx) bacaMq(id, nx[0]); else toast(mqN(b) >= MQ.length ? 'Khatam Muqaddam! MasyaAllah' : 'Muqaddam hari ni dah siap ✓');
       } } : null });
   }
@@ -64,15 +71,15 @@ window.JIAnak = function (C, MJ) {
     const a = cari(o.id); if (!a) return '';
     const minggu = weekRow(aktif(a)), [mqAtas, mqGrid] = muqaddam(a);
     const lem = Object.keys(a.lemah || {}).sort();
-    return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Keluarga</button><span class="ak-tag">Mod Kanak-kanak</span></div>
+    return `<div class="in full ak">${DEFS}<div class="ak-head"><button class="ak-x" data-act="tutup">‹ Keluarga</button><button class="ak-tag" data-act="akUbah" data-id="${esc(a.id)}">⚙ Ubah tetapan</button></div>
       <div class="ak-me"><span class="ak-av big">${esc(a.av || '⭐')}</span><h1>${esc(a.n)}</h1><p>${esc(umur(a))} · ${+a.st || 0} ★</p></div>
       ${(a.s || []).length ? `<button class="ak-btn" data-act="akMula" data-id="${esc(a.id)}">Misi hafalan · ${a.q || 3} soalan</button>` : ''}
       ${mqAtas}
+      ${mqGrid}
       ${minggu}
       ${(a.s || []).length ? `<div class="ak-card"><span class="lbl">Surah hafalan ${esc(a.n)} (${a.s.length})</span><div class="ak-chips">${a.s.map(n => `<button class="ak-chip" data-act="akBaca" data-id="${esc(a.id)}" data-n="${n}">📖 ${esc(MJ.sname(n))}</button>`).join('')}</div></div>` : ''}
       ${lem.length ? `<div class="ak-card"><span class="lbl">Ayat nak diulang</span><p class="ak-sur">${lem.map(k => { const [s, x] = k.split(':'); return esc(MJ.sname(+s)) + ' ' + x; }).join(' · ')}</p></div>` : ''}
-      <button class="ak-btn ghost" data-act="akUbah" data-id="${esc(a.id)}">Ubah tetapan</button>
-      <span class="lbl">Semua surah Muqaddam</span>${mqGrid}</div>`;
+      </div>`;
   }
   function weekRow(log) {
     log = log || {}; const d = new Date(today() + 'T00:00:00'), mon = tambah(today(), -((d.getDay() + 6) % 7));
@@ -101,7 +108,7 @@ window.JIAnak = function (C, MJ) {
         <select class="ak-in" data-ch="akSL"><option value="">+ Surah lain…</option>${(MJ.M.idx ? MJ.M.idx.s : []).filter(x => !ASAS.includes(x.n) && !f.s.includes(x.n)).map(x => `<option value="${x.n}">${x.n}. ${esc(x.t)}</option>`).join('')}</select></div>` : ''}
       <div class="ak-card"><span class="lbl">Setiap misi</span><div class="ak-row">${[3, 5].map(n => `<button class="ak-chip ${f.q === n ? 'on' : ''}" data-act="akQ" data-n="${n}">${n} soalan</button>`).join('')}</div>
         <button class="ak-row ak-tg" data-act="akHint"><span class="grow">Butang petunjuk (perkataan pertama)</span><span class="tog ${f.hint ? 'on' : ''}"></span></button>
-        ${admin ? `<button class="ak-row ak-tg" data-act="akHero"><span class="grow">Sambung Hero Maliq (Home Syafiq)<small>Murajaah di sini dapat Hero Points</small></span><span class="tog ${f.hero ? 'on' : ''}"></span></button>` : ''}</div>
+        ${admin ? `<button class="ak-row ak-tg" data-act="akHero"><span class="grow">Sambung Hero Maliq (Home Syafiq)<small>Muqaddam disambung dua hala, murajaah di sini dapat Hero Points</small></span><span class="tog ${f.hero ? 'on' : ''}"></span></button>` : ''}</div>
       <button class="ak-btn" data-act="akSimpan" data-id="${esc(o.id || '')}">Simpan</button>
       ${o.id ? `<button class="ak-btn ghost danger" data-act="akBuang" data-id="${esc(o.id)}">Buang ${esc(f.n || 'anak')}</button>` : ''}</div>`;
   }
@@ -178,7 +185,7 @@ window.JIAnak = function (C, MJ) {
   const idxForm = () => MJ.loadIdx().then(() => { if (S.sheet && S.sheet.name === 'akForm') { nm(); baru(); render(); } }).catch(() => {});
   const actions = {
     akTambah() { S.akF = null; openSheet('akForm', {}); idxForm(); },
-    akBuka(el) { MJ.loadIdx().catch(() => {}); openSheet('akAnak', { id: el.dataset.id }); },
+    akBuka(el) { sambung(el.dataset.id); MJ.loadIdx().catch(() => {}); openSheet('akAnak', { id: el.dataset.id }); },
     akLihat(el) { openSheet('akLihat', { id: el.dataset.id, u: el.dataset.u }); },
     akUbah(el) { S.akF = null; openSheet('akForm', { id: el.dataset.id }); idxForm(); },
     akBatal() { const id = S.sheet.o.id; S.akF = null; if (id) openSheet('akAnak', { id }); else closeSheet(); },
@@ -192,16 +199,16 @@ window.JIAnak = function (C, MJ) {
       const f = S.akF, n = String((document.getElementById('ak-n') || {}).value || '').trim().slice(0, 24);
       if (!n) { toast('Tulis nama anak'); return; }
       const id = el.dataset.id, l = senarai(S.uid).map(a => Object.assign({}, a));
-      const rec = { n, av: f.av, s: f.s.slice().sort((x, y) => x - y), q: f.q, hint: f.hint, hero: f.hero || undefined };
+      const rec = { n, av: f.av, s: f.s.slice().sort((x, y) => x - y), q: f.q, hint: f.hint, hero: f.hero || (id ? '' : undefined) };
       let tid = id;
       if (id) {
         const a = l.find(x => x.id === id);
         if (!a) { S.akF = null; closeSheet(); toast('Anak ni dah dibuang dari phone lain'); return; }   // dibuang di peranti lain masa borang terbuka
-        Object.assign(a, rec); if (!rec.hero) delete a.hero;
+        Object.assign(a, rec);
       }
       else { if (l.length >= 8) { toast('Maksimum 8 anak'); return; } tid = Date.now().toString(36); l.push(Object.assign({ id: tid, st: 0, log: {}, lemah: {} }, rec)); }
-      if (rec.hero) l.forEach(a => { if (a.id !== tid && a.hero === rec.hero) delete a.hero; });   // satu anak sahaja untuk Hero Maliq
-      simpan(l); S.akF = null; toast('Disimpan'); openSheet('akAnak', { id: tid });
+      if (rec.hero) l.forEach(a => { if (a.id !== tid && a.hero === rec.hero) a.hero = ''; });   // satu anak sahaja untuk Hero Maliq
+      simpan(l); S.akF = null; sambung(tid); toast('Disimpan'); openSheet('akAnak', { id: tid });
     },
     akBuang(el) { const a = cari(el.dataset.id); if (!a || !confirm('Buang ' + a.n + ' dan semua bintangnya?')) return; simpan(senarai(S.uid).filter(x => x.id !== a.id)); S.akF = null; closeSheet(); toast('Dibuang'); },
     akBaca(el) { const n = +el.dataset.n, id = el.dataset.id; MJ.loadIdx().catch(() => {}).then(() => bacaMq(id, n)); },
