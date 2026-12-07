@@ -424,7 +424,7 @@
         <span class="salam"><span>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ</span></span></div>
       <div class="day"><span class="l">${H.fmtM(now)}</span><span class="h">${esc(H.fmtH(h))}</span>
         ${isl ? `<span class="isl">${isl}</span>` : ''}
-        <div class="glass gw"><button class="gw-t" data-act="puasaHari"><span class="grow"><b>Puasa hari ini</b><br>${pu ? 'Ditanda. Keluarga nampak.' : akan ? 'Dah dirancang. Tekan bila kau berpuasa' : 'Tekan kalau kau berpuasa'}</span><span class="tog ${pu ? 'on' : ''}"></span></button>${homeGanti()}</div></div></div>
+        <div class="glass gw${pu ? ' pu-on' : ''}"><button class="gw-t" data-act="puasaHari">${pu ? '<span class="grow"><span class="ber">BERPUASA</span></span>' : `<span class="grow"><b>Puasa hari ini</b><br>${akan ? 'Dah dirancang. Tekan bila kau berpuasa' : 'Tekan kalau kau berpuasa'}</span>`}<span class="tog ${pu ? 'on' : ''}"></span></button>${homeGanti()}</div></div></div>
       ${homeNotis()}
       <div class="box"><div class="row" style="min-height:0"><span class="lbl grow">Hari aku</span><button class="btn ghost" data-act="addCustom">+ Amalan</button></div>
         <div class="tl">${tl}</div>${zonNota()}</div>` + (() => {

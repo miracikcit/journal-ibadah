@@ -474,3 +474,8 @@ html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:
 .ak-ayah .mq[data-no]::after{content:"\00a0" attr(data-no);color:var(--ak-gold);white-space:nowrap}
 
 .notis{position:relative;padding-right:40px;border-color:var(--brass)}.notis p{font-size:14px;line-height:1.5;margin:0}.notis .nx{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:inherit;font-size:14px}
+
+.gw.pu-on{background:linear-gradient(135deg,#3f2c0b,#755018);border-color:#ffd79266;color:#fff8e9}
+.gw.pu-on .gw-p{border-top-color:#ffd79233}.gw.pu-on .gw-p .c,.gw.pu-on .go2{color:#ffd792}
+.gw.pu-on .tog{--on-pine:#ffd792}.gw.pu-on .tog.on::after{background:#3f2c0b}
+.gw .ber{font:700 28px/1.1 var(--body);letter-spacing:.14em;color:#ffd792}
