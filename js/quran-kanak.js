@@ -4,7 +4,8 @@
    Data: data/mushaf/k1/<n>.json (tools/bina_kanak.py). Home beri <script data-base="https://…/k1/">: simpan dalam cache 'qk-1' (offline).
    QKanak.buka({ s, nama, i, hujung: { t, fn }, tutup(i), sandaran(s) }) · hujung tiada = butang tutup · sandaran = Arab sahaja bila data tak dapat.
    ingat: '<kunci>' = ingat ayat terakhir dalam peranti (localStorage 'qk:<kunci>'), tanya Sambung / Mula semula bila buka; habis surah = lupa.
-   Bismillah atas ayat 1 (kecuali surah 1 dan 9) = data surah 1 ayat 1. Audio everyayah.com (Alafasy), perlu internet. Kuiz: data tajwid surah tu sahaja, tiada AI, tiada mata. */
+   Bismillah atas ayat 1 (kecuali surah 1 dan 9) = data surah 1 ayat 1. Audio everyayah.com (Alafasy), perlu internet.
+   Masa Dengar SAHAJA (8 Dis 2026, Mira): perkataan yang dibaca jadi besar, ayat penuh kecil di bawah (masa: data/mushaf/w1, tools/bina_masa.py; tiada masa = ayat penuh dibesarkan). Kuiz: data tajwid surah tu sahaja, tiada AI, tiada mata. */
 window.QKanak = (function () {
   'use strict';
   const BASE = (document.currentScript && document.currentScript.dataset.base) || '', URLB = BASE || 'data/mushaf/k1/';
@@ -121,19 +122,49 @@ window.QKanak = (function () {
     if (b.dataset.st !== st) { b.dataset.st = st; b.innerHTML = { '': '🔊 Dengar', muat: '<span class="qk-sp k"></span>Sedang buka… <b></b><i></i>', main: '⏹ Berhenti<i></i>', gagal: '↻ Tak dapat main. Semak internet' }[st]; }
     const p = Math.round(pct || 0), n = b.querySelector('b'), i = b.querySelector('i'); if (n) n.textContent = p + '%'; if (i) i.style.width = p + '%';
   }
-  function diam(st) { clearInterval(AU.t); const a = AU.a; AU.a = null; if (a) { a.onended = a.onerror = null; a.pause(); a.removeAttribute('src'); a.load(); } auBtn(st || ''); }
+  /* masa mula setiap perkataan; tak dapat = null (ayat penuh dibesarkan) */
+  const WK = {};
+  async function masaAmbil(n) {
+    const url = URLB.replace(/k1\/$/, 'w1/') + n + '.json', simpan = BASE && window.caches ? await caches.open('qk-1').catch(() => null) : null;
+    const h = simpan && await simpan.match(url).catch(() => null); if (h) { const j = await h.json().catch(() => null); if (j && Array.isArray(j.w)) return j.w; }
+    const r = await fetch(url); if (!r.ok) throw new Error('masa ' + r.status);
+    const c = r.clone(), j = await r.json(); if (!Array.isArray(j.w)) throw new Error('data masa');
+    if (simpan) await simpan.put(url, c).catch(() => {});
+    return j.w;
+  }
+  function masa(n) { if (!WK[n]) { WK[n] = { w: null }; masaAmbil(n).then(w => { WK[n].w = w; }, () => { delete WK[n]; }); } return WK[n]; }
+  /* paparan besar masa Dengar: x = ayat, s / i = surah dan indeks ayat, ms = kedudukan audio */
+  function besar(x, s, i, ms) {
+    const b = document.querySelector('#qkrd .qk-b'); if (!b || !x) return;
+    const K = x[0].split(' '), W = WK[s] && WK[s].w, T = W && W[i] && W[i].length === K.length ? W[i] : null;
+    let k = -1; if (T) { k = 0; while (k + 1 < T.length && ms >= T[k + 1]) k++; }
+    const id = s + ':' + i + ':' + (T ? 'k' : 'p'); let d = b.querySelector('.qk-dg');
+    if (!d) { d = document.createElement('div'); d.className = 'qk-dg'; b.appendChild(d); b.classList.add('dg'); b.scrollTop = 0; }
+    if (d.dataset.id !== id) { d.dataset.id = id; d.dataset.k = ''; const L = x[0].length;
+      d.innerHTML = T ? `<div class="qk-dw" lang="ar" dir="rtl"></div><div class="qk-da" lang="ar" dir="rtl">${K.map(w => `<span>${esc(w)}</span>`).join(' ')}</div>`
+        : `<div class="qk-dp ${L > 200 ? 's' : L > 60 ? 'm' : ''}" lang="ar" dir="rtl">${warna(x, '')}</div>`; }
+    if (!T || d.dataset.k === String(k)) return;
+    d.dataset.k = k; const a = K.slice(0, k).join(' ').length + (k ? 1 : 0), w = d.querySelector('.qk-dw'), q = d.querySelector('.qk-da');
+    w.innerHTML = `<div>${warna(x, '', a, a + K[k].length)}</div>`;
+    const e = w.firstChild, muat = w.clientWidth - 16; if (e.offsetWidth > muat) e.style.fontSize = Math.floor(parseFloat(getComputedStyle(e).fontSize) * muat / e.offsetWidth) + 'px';
+    [...q.children].forEach((c, j) => c.classList.toggle('on', j === k));
+    const c = q.children[k]; q.scrollTop = c.offsetTop - (q.clientHeight - c.offsetHeight) / 2;
+  }
+  function besarTutup() { const b = document.querySelector('#qkrd .qk-b.dg'); if (!b) return; b.classList.remove('dg'); const d = b.querySelector('.qk-dg'); if (d) d.remove(); }
+  function diam(st) { besarTutup(); clearInterval(AU.t); const a = AU.a; AU.a = null; if (a) { a.onended = a.onerror = null; a.pause(); a.removeAttribute('src'); a.load(); } auBtn(st || ''); }
   function dengar() {
     if (AU.a) return diam();
     const a = AU.a = new Audio(), L = (S.i === 0 && adaBis() ? [mp3(1, 1)] : []).concat(mp3(S.o.s, S.i + 1)); let k = 0, t0 = 0, lalu = -1;
+    const i0 = S.i, s0 = +S.o.s, duaFail = L.length > 1; masa(s0); if (duaFail) masa(1);
     const gagal = () => { if (AU.a === a) diam('gagal'); };
     const main = () => { t0 = Date.now(); lalu = -1; a.src = L[k]; const p = a.play(); if (p) p.catch(gagal); };   // satu elemen sahaja: Safari benarkan fail kedua tanpa tekan lagi
     a.onended = () => { if (AU.a !== a) return; if (++k < L.length) main(); else diam(); }; a.onerror = gagal;
     AU.t = setInterval(() => {
       if (AU.a !== a) return; const c = a.currentTime;
-      if (c > 0 && c !== lalu) { lalu = c; t0 = Date.now(); return auBtn('main', a.duration ? (k + c / a.duration) / L.length * 100 : 0); }
+      if (c > 0 && c !== lalu) { lalu = c; t0 = Date.now(); if (duaFail && !k) besar(S.B, 1, 0, c * 1000); else besar(S.A[i0], s0, i0, c * 1000); return auBtn('main', a.duration ? (k + c / a.duration) / L.length * 100 : 0); }
       const w = Date.now() - t0; if (w > 15000) return gagal();
       if (w > 400) auBtn('muat', 95 * (1 - Math.exp(-w / 1500)));
-    }, 150);
+    }, 80);
     auBtn('muat', 0); main();
   }
 
@@ -283,8 +314,12 @@ window.QKanak = (function () {
 .qk-ph{display:flex;align-items:center;gap:14px}.qk-ph i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--c)}.qkrd .qk-ph h2{font:700 clamp(25px,4vw,32px)/1.15 Fredoka,Nunito,system-ui,sans-serif}
 .qk-ex{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 26px;margin:14px 0;padding:4px 12px;max-height:230px;overflow-y:auto;background:#06122b;border-radius:18px;font:400 clamp(34px,5.4vw,44px)/1.95 "KFGQPC Hafs",Amiri,serif}
 .qkrd .qk-card h3{font:600 17px/1.3 Fredoka,Nunito,system-ui,sans-serif;color:#9fd8ff;margin-top:10px}.qkrd .qk-card p{font-size:clamp(20px,2.9vw,23px);line-height:1.4}.qkrd .qk-card .cr{font-weight:700;color:var(--c)}.qkrd .qk-card .nt{font-size:16px;color:#c3d5f5;margin-top:8px}.qk-card .qk-btn{width:100%;margin-top:18px}
+.qk-b.dg>.qk-m{display:none}.qk-dg{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;justify-content:center;font-family:"KFGQPC Hafs",Amiri,"Geeza Pro",serif;color:#fff;text-align:center}
+.qk-dw{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.qk-dw>div{flex:none;white-space:nowrap;font-size:min(23vw,26vh,210px);line-height:1.7;animation:qkdw .16s ease-out}.qk-dg .qk-c{cursor:pointer}@keyframes qkdw{from{transform:scale(.8)}}
+.qk-da{position:relative;flex:none;max-height:30%;overflow-y:auto;font-size:clamp(26px,4.4vw,40px);line-height:1.9;color:#8fa9d8;padding-bottom:8px}.qk-da span{display:inline-block;padding:0 8px;border-radius:12px}.qk-da .on{background:#ffd84d;color:#06122b}
+.qk-dp{margin:auto;font-size:clamp(50px,11vw,104px);line-height:1.8}.qk-dp.m{font-size:clamp(44px,8.6vw,78px)}.qk-dp.s{font-size:clamp(36px,6.2vw,56px)}
 @media (max-width:480px){.qk-hk button{width:84px;font-size:13px}.qk-hk i{width:52px;height:52px;font-size:26px}.qk-tx>div{grid-template-columns:1fr;gap:2px;padding:11px 14px}}
-@media (prefers-reduced-motion:reduce){.qk-card{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.qk-card,.qk-dw>div{animation:none}}`;
     document.head.appendChild(s);
   }
   return { buka, muat, nom, H, warna, isi, kad, gaya };
