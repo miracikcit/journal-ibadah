@@ -402,7 +402,9 @@
   function tlNotis() {
     const t = today();
     if (!(t === '2026-12-10' || (t === '2026-12-11' && new Date().getHours() < 6))) return '';
-    return '<div class="tr tn"><span class="tm"></span><span class="ln"></span><button class="tnb" data-act="lihat" data-id="d-malam-rejab"><b>Malam 1 Rejab: malam mustajab berdoa</b><span>Selepas Maghrib malam ini. Buka list 20 doa ›</span></button></div>';
+    return '<div class="tr tn"><span class="tm"></span><span class="ln"></span><div class="tnb"><b>Malam 1 Rejab: malam mustajab berdoa</b><span>Selepas Maghrib malam ini. Tekan gambar untuk besarkan.</span><div class="tng">' +
+      [1, 2].map(n => `<button data-act="rejabGambar" aria-label="List doa bahagian ${n}"><img src="img/rejab-${n}.jpg" alt="List doa Malam 1 Rejab bahagian ${n}"></button>`).join('') +
+      '</div><button class="lnk" data-act="lihat" data-id="d-malam-rejab">Baca sebagai teks ›</button></div></div>';
   }
 
   /* ---------- Home ---------- */
@@ -853,7 +855,8 @@
       <div class="box"><span class="lbl">Saiz tulisan Arab (phone ni sahaja)</span><div class="seg">${ASIZE.map((a, i) => `<button class="${i === asize() ? 'on' : ''}" data-act="asize" data-n="${i}">${a[1]}</button>`).join('')}</div>
         ${Q.ayat && Q.ayat['1:1'] ? `<div class="arab" style="text-align:center">${esc(Q.ayat['1:1'].ar)}</div>` : ''}</div>
       <button class="btn ghost wide" data-act="tutup">Tutup</button><p class="sm" style="text-align:center">Versi ${esc(window.JI_CONFIG.version)}</p></div>`;
-  const SH = { lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon, ...MJ.sheets, ...AK.sheets };
+  const shRejab = () => `<div class="in">${head('Malam 1 Rejab', 'List 20 doa', '<button class="btn ghost" data-act="tutup">Tutup</button>')}${[1, 2].map(n => `<img class="tnf" src="img/rejab-${n}.jpg" alt="List doa bahagian ${n}">`).join('')}</div>`;
+  const SH = { rejab: shRejab, lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon, ...MJ.sheets, ...AK.sheets };
   /* audio ayat demi ayat (everyayah.com, Alafasy) */
   const AU = new Audio(); let auLeft = 0;
   const p3 = n => String(n).padStart(3, '0');
@@ -906,6 +909,7 @@
       el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el));
     },
     lagi() { openSheet('lagi'); },
+    rejabGambar() { openSheet('rejab'); },
     tutup() { closeSheet(); },
     notisTutup(el) { DB.ls.set('ni-' + el.dataset.id, 1); render(); },
     /* pintu masuk */

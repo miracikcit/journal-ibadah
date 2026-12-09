@@ -2,9 +2,9 @@
    Data mushaf (data/mushaf/**: surah, muka surat, fon) dalam cache berasingan MUSHAF yang KEKAL bila versi naik
    (cache dulu, sebab datanya tak berubah), supaya Murajaah dan Mod Kanak-kanak jalan offline selepas kemaskini.
    Data mushaf dibina semula? Tukar nama MUSHAF (cth 'ji-mushaf-2'): cache lama dibuang, phone ambil yang baru. */
-const V = '2026.12.10-1';
+const V = '2026.12.10-2';
 const MUSHAF = 'ji-mushaf-1';
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=' + V, 'js/config.js?v=' + V, 'js/store.js?v=' + V, 'js/hijri.js?v=' + V, 'js/seed.js?v=' + V, 'js/solat.js?v=' + V, 'js/murajaah.js?v=' + V, 'js/quran-kanak.js?v=' + V, 'js/anak.js?v=' + V, 'js/app.js?v=' + V, 'js/pasang.js?v=' + V, 'data/ayat.json', 'data/zon.json', 'data/quran/67.json', 'icons/icon-180.png', 'icons/icon-192.png'].concat(Array.from({ length: 12 }, (_, i) => 'icons/puasa/' + String(i + 1).padStart(2, '0') + '.webp'));   // sticker berbuka puasa
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=' + V, 'js/config.js?v=' + V, 'js/store.js?v=' + V, 'js/hijri.js?v=' + V, 'js/seed.js?v=' + V, 'js/solat.js?v=' + V, 'js/murajaah.js?v=' + V, 'js/quran-kanak.js?v=' + V, 'js/anak.js?v=' + V, 'js/app.js?v=' + V, 'js/pasang.js?v=' + V, 'data/ayat.json', 'data/zon.json', 'data/quran/67.json', 'img/rejab-1.jpg', 'img/rejab-2.jpg', 'icons/icon-180.png', 'icons/icon-192.png'].concat(Array.from({ length: 12 }, (_, i) => 'icons/puasa/' + String(i + 1).padStart(2, '0') + '.webp'));   // sticker berbuka puasa
 /* disimpan masa pasang: indeks, ayat kembar, fon, Al-Fatihah + Juz 30 (surah 78–114) dan muka suratnya (1, 582–604). Selebihnya disimpan bila dibuka. */
 const siri = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const MUSHAF_ASAS = ['index.json', 'kembar.json', 'hafs.ttf'].concat([1].concat(siri(78, 114)).flatMap(n => [n + '.json', 'k1/' + n + '.json']), [1].concat(siri(582, 604)).map(p => 'p/' + p + '.json')).map(f => 'data/mushaf/' + f);
