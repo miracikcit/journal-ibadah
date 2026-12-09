@@ -398,6 +398,13 @@
     return NOTIS.filter(n => t <= n.hingga && !DB.ls.get('ni-' + n.id, 0)).map(n => `<div class="box notis"><button class="nx" data-act="notisTutup" data-id="${n.id}" aria-label="Tutup notis">✕</button><h3>${esc(n.tajuk)}</h3>${n.isi.map(r => `<p><b>${esc(r[0])}</b><br>${esc(r[1])}</p>`).join('')}</div>`).join('');
   }
 
+  /* Notis dalam garis masa Hari Aku, antara Maghrib dan Isyak: malam 1 Rejab 1448 sahaja (10 Dis hingga Subuh 11 Dis 2026). */
+  function tlNotis() {
+    const t = today();
+    if (!(t === '2026-12-10' || (t === '2026-12-11' && new Date().getHours() < 6))) return '';
+    return '<div class="tr tn"><span class="tm"></span><span class="ln"></span><button class="tnb" data-act="lihat" data-id="d-malam-rejab"><b>Malam 1 Rejab: malam mustajab berdoa</b><span>Selepas Maghrib malam ini. Buka list 20 doa ›</span></button></div>';
+  }
+
   /* ---------- Home ---------- */
   function vHome() {
     const p = me(), now = new Date(), h = H.hij(now), e = H.ev(h), tk = tickDoc().k, pu = !!puasaDoc().d[today()], akan = !!(puasaDoc().r || {})[today()];
@@ -416,6 +423,7 @@
         tl += `<div class="tr ${r.fz ? 'fz ' : ''}${tk[r.k] ? 'dn' : ''}"><span class="tm">${fmtTm(r.tm)}</span><span class="ln"></span>` +
           (r.fz ? `<span class="ttl">${esc(r.t)}</span>` : `<button class="ttl nm" data-act="entry" data-k="${esc(r.k)}">${esc(entryTitle(r))}</button>`) +
           `<button class="ck ${tk[r.k] ? 'on' : ''}" data-act="tick" data-k="${esc(r.k)}" aria-label="Tanda dah buat">${tk[r.k] ? '✓' : ''}</button></div>`;
+        if (r.k === 'f-maghrib') tl += tlNotis();
       });
     });
     /* cover "Malam emas padat" (option C, Mira pilih 3 Dis 2026): gambar kiri, tajuk tengah, nama Jawi kanan; salam Jawi antara dua garis emas; kad tarikh kaca emas */
