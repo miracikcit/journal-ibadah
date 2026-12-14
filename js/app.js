@@ -38,7 +38,7 @@
     sunat: [{ k: 's67', t: 'Al-Mulk', s: 'Sebelum tidur' }, { k: 's18', t: 'Al-Kahfi', s: 'Hari Jumaat' }, { k: 's32', t: 'As-Sajdah', s: 'Sebelum tidur' }, { k: 's56', t: 'Al-Waqi\'ah', s: 'Surah 56' }, { k: 's36', t: 'Yasin', s: 'Surah 36' }, { k: 'a2-255', t: 'Ayat Kursi', s: 'Al-Baqarah 255' }, { k: 'a2-285', t: 'Dua ayat akhir Al-Baqarah', s: 'Al-Baqarah 285 hingga 286' }]
   };
 
-  const S = { kad: {}, gab: null, gbLulus: false, tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', cari: '', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, solatView: 'jejak', panduan: '', hm: null, fam: '', sheet: null };
+  const S = { kad: {}, gab: null, susun: '', susunKad: '', gbLulus: false, tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', cari: '', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, solatView: 'jejak', panduan: '', hm: null, fam: '', sheet: null };
 
   /* ---------- pembantu data ---------- */
   const me = () => DB.get('prof/' + S.uid) || {};
@@ -346,7 +346,33 @@
   }
   const srcTag = it => { const s = SRC[it.src] || SRC.umum; return s[0] ? `<span class="tag ${s[1]}">${s[0]}</span>` : ''; };
   /* kad bergilir: leret (scroll snap) ikut turutan yang dipilih; titik kecil sahaja sebagai penunjuk. Kedudukan diingat semasa skrin dilukis semula. */
+  /* Susun kad (14 Dis 2026, Mira): SATU tempat untuk tukar susunan, tambah dan buang kad. Terus dalam halaman, ayat penuh nampak, setiap ubahan terus disimpan. */
+  function susunKad(it) {
+    const ks = kadDari(it), calon = DB.list('cad/').sort((a, b) => (a.at || 0) - (b.at || 0)).map(c => Object.assign(c, { cad: 1 })).concat(gbLulus());
+    const isi = k => { const q = qText(k) || {}, ar = k.ar || (q.ar || '').replace(/<[^>]*>/g, ''); return `<span class="ttl">${esc(tajuk(k.t))}</span>${ar ? `<div class="sk-ar" dir="rtl" lang="ar">${esc(ar)}</div>` : ''}<div class="sk-ru">${esc(k.rumi || q.ru || '')}</div>`; };
+    return `<p class="sm">Tukar nombor atau tekan anak panah. Semua terus disimpan.</p>
+      ${ks.map((k, n) => `<div class="sk ${S.susunKad === k._id ? 'kini' : ''}" id="sk-${esc(k._id)}"><div class="sk-a"><select class="gb-n on" data-sk="${esc(k._id)}" aria-label="Nombor kad">${ks.map((_, m) => `<option value="${m}"${m === n ? ' selected' : ''}>${m + 1}</option>`).join('')}</select>
+        <button class="btn ghost" data-act="skGerak" data-id="${esc(k._id)}" data-d="-1" aria-label="Naik"${n ? '' : ' disabled'}>↑</button><button class="btn ghost" data-act="skGerak" data-id="${esc(k._id)}" data-d="1" aria-label="Turun"${n < ks.length - 1 ? '' : ' disabled'}>↓</button><span class="grow"></span>
+        <button class="lnk" data-act="form" data-id="${esc(k._id)}">Edit</button><button class="lnk sk-x" data-act="padam" data-id="${esc(k._id)}">Padam</button></div>${isi(k)}</div>`).join('')}
+      <span class="lbl">Tambah kad${calon.length ? ` (${calon.length})` : ''}</span>
+      ${calon.map(k => `<div class="sk">${isi(k)}<span class="sm">${k.cad ? 'Menunggu lulus, terus lulus bila dimasukkan' : 'Dah lulus'}</span><button class="btn" data-act="skMasuk" data-id="${esc(k._id)}">+ Masukkan</button></div>`).join('') || '<p class="sm">Tiada kad baru. Hantar gambar doa ke Telegram, nanti ia keluar di sini.</p>'}
+      <div class="btns"><button class="btn" data-act="susun" data-id="">Siap</button><button class="btn ghost" data-act="pisah" data-id="${esc(it._id)}">Pisahkan semua kad</button></div>`;
+  }
+  const susunKe = (gid, id) => { S.susun = gid; S.susunKad = id; S.doaCat = 'Semua'; S.cari = ''; S.open = gid; render(); requestAnimationFrame(() => document.getElementById(id ? 'sk-' + id : 'doa-' + gid)?.scrollIntoView({ block: id ? 'center' : 'start' })); };
+  function kadMasuk(id, gid) {        // kad menunggu / dah lulus masuk hujung doa gabungan
+    const g = lib(gid), c = DB.get('cad/' + id); if (!isAdmin() || !g || !g.kad || !(c || lib(id))) return;
+    if (c) { DB.put('lib/' + id, Object.assign(bersihCad(c), { dlm: gid })); DB.del('cad/' + id); } else DB.merge('lib/' + id, { dlm: gid });
+    DB.merge('lib/' + gid, { kad: kadDari(g).map(k => k._id).filter(x => x !== id).concat(id) });
+    if (gab().no[id]) { delete gab().no[id]; DB.ls.set('gabNo', gab().no); }
+    susunKe(gid, id); toast('Masuk sebagai kad terakhir. Tukar nombornya kalau perlu.');
+  }
+  function kadPindah(id, ke) {
+    const gid = (lib(id) || {}).dlm, g = gid && lib(gid); if (!isAdmin() || !g || !g.kad) return;
+    const ids = kadDari(g).map(k => k._id).filter(x => x !== id); ids.splice(Math.max(0, Math.min(ke, ids.length)), 0, id);
+    DB.merge('lib/' + gid, { kad: ids }); susunKe(gid, id);
+  }
   function gabungan(it) {
+    if (S.susun === it._id && isAdmin()) return susunKad(it);
     const ks = kadDari(it), kini = Math.min(S.kad[it._id] || 0, ks.length - 1);
     return `<div class="kad-g" data-kad="${esc(it._id)}" tabindex="0" role="group" aria-label="${ks.length} kad, leret ke kiri untuk kad seterusnya">${ks.map((k, n) => `<div class="kad-s" aria-label="Kad ${n + 1} dari ${ks.length}"><div class="kad-no" aria-hidden="true"><b>${n + 1}</b> / ${ks.length}</div>${bacaan(k)}${isAdmin() ? `<button class="lnk kad-e" data-act="form" data-id="${esc(k._id)}">Edit kad ini</button>` : ''}</div>`).join('')}</div>
       <div class="kad-t" aria-hidden="true">${ks.map((k, n) => `<i class="${n === kini ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -542,10 +568,11 @@
   }
   function doaAtas(buka) {
     const adm = isAdmin(), cad = DB.list('cad/').sort((a, b) => (a.at || 0) - (b.at || 0));
+    const dg = adm ? libAll().filter(i => i.kad) : [];
     const baru = adm ? cadBaru(cad) : new Set();
     const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.length > 1 ? `<p class="sm">Nak jadikan satu doa: pilih nombor pada setiap kad, kemudian tekan Gabung di bawah.</p><button class="btn ghost wide" data-act="gbIsi">Isi nombor 1 hingga ${cad.length} ikut turutan</button>` : ''}${baru.size ? `<div class="baru-l"><span class="lbl">Kad baru (${baru.size}), tekan untuk pergi</span>${cad.filter(c => baru.has(c._id)).map(c => `<button class="baru-b" data-act="keKad" data-id="${esc(c._id)}"><span class="baru">BARU</span><span>${esc(tajuk(c.t))}</span></button>`).join('')}</div>` : ''}${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
         <div class="kad-atas" id="kad-${esc(c._id)}">${gbKotak(c._id)}${baru.has(c._id) ? '<span class="baru">BARU</span>' : ''}</div><span class="ttl">${esc(tajuk(c.t))}</span><span class="sm">Dari ${esc(c.dari ? c.dari + ' (Telegram)' : (DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${c.semak ? `<div class="nota"><b>Semak:</b> ${esc(c.semak)}</div>` : ''}${bacaan(c)}
-        <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div>${tagBtn(c, 'cad')}</div>`).join('')}</div>` : '';
+        <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div>${dg.length ? `<select class="sk-ke" data-masuk="${esc(c._id)}" aria-label="Masukkan ke doa gabungan"><option value="">Masukkan ke doa gabungan…</option>${dg.map(g => `<option value="${esc(g._id)}">${esc(tajuk(g.t))} (${g.kad.length} kad)</option>`).join('')}</select>` : ''}${tagBtn(c, 'cad')}</div>`).join('')}</div>` : '';
     const mineCad = !adm ? cad.filter(c => c.by === S.uid) : [];
     const lama = adm && !DB.ls.get('lamaTutup', 0) ? DB.lama() : [];
     const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
@@ -567,8 +594,8 @@
     return (c ? `<p class="sm" role="status">${list.length ? list.length + ' doa dijumpai' : ''}</p>` : `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => [c, c]).concat(TAG_DOA).map(c => `<button class="${c[0] === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c[0]}">${c[1]}</button>`).join('')}</div>`) +
       (!c && S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row doa-buka" id="doa-${esc(i._id)}" style="flex-direction:column;align-items:stretch;gap:8px">
-          ${barisDoa(i, 'open')}${adm && (!i.kad || gbPilihan().length) ? gbKotak(i._id) : ''}${bacaan(i)}
-          <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button>${i.kad ? `<button class="btn ghost" data-act="pisah" data-id="${esc(i._id)}">Pisahkan</button>` : ''}<button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div>${tagBtn(i, 'lib')}</div>`
+          ${barisDoa(i, 'open')}${adm && !i.kad ? gbKotak(i._id) : ''}${bacaan(i)}
+          <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `${i.kad && S.susun !== i._id ? `<button class="btn ghost" data-act="susun" data-id="${esc(i._id)}">Susun kad</button>` : ''}<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">${i.kad ? 'Tukar tajuk' : 'Edit'}</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">${i.kad ? 'Padam semua' : 'Padam'}</button>` : ''}</div>${tagBtn(i, 'lib')}</div>`
         : barisDoa(i, 'open'))).join('')}</div>`
         : `<p class="empty">${c ? 'Tiada doa untuk “' + esc(S.cari.trim()) + '”. Cuba satu perkataan sahaja. Amalan dan zikir ada dalam tab masing-masing.' : 'Belum ada dalam kategori ni.'}</p>`);
   }
@@ -962,7 +989,7 @@
     gbSegar();
   }
   function bukaDoa(id) {              // buka doa dalam senarai dan bawa skrin ke situ
-    S.open = id; S.kad[id] = 0; render();
+    S.susun = ''; S.open = id; S.kad[id] = 0; render();
     requestAnimationFrame(() => document.getElementById('doa-' + id)?.scrollIntoView({ block: 'start' }));
   }
   function gbBar() {                 // di luar #app supaya tajuk yang sedang ditaip tak hilang bila sync
@@ -1123,6 +1150,9 @@
       if (isAdmin() && oleh.some(o => o.uid !== S.uid)) p.rcOk = Object.assign({}, p.rcOk, { [id]: Math.max(Date.now(), oleh.at(-1).at) });
       DB.put('prof/' + S.uid, p); toast(rcSiapa(id).length ? 'Tanda kau dibuang' : 'Dibuang dari senarai Recheck');
     },
+    susun(el) { const id = el.dataset.id; if (id) susunKe(id, ''); else { const g = S.susun; S.susun = ''; S.susunKad = ''; bukaDoa(g); } },
+    skGerak(el) { const id = el.dataset.id, g = lib((lib(id) || {}).dlm) || {}; kadPindah(id, kadDari(g).findIndex(k => k._id === id) + +el.dataset.d); },
+    skMasuk(el) { kadMasuk(el.dataset.id, S.susun); },
     keDoa(el) { S.doaCat = 'Semua'; S.cari = ''; bukaDoa(el.dataset.id); },
     keKad(el) { document.getElementById('kad-' + el.dataset.id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
     gbIsi() { const g = gab(); g.no = {}; DB.list('cad/').sort((a, b) => (a.at || 0) - (b.at || 0)).forEach((c, n) => { g.no[c._id] = n + 1; }); gbSegar(); },
@@ -1144,7 +1174,7 @@
     },
     pisah(el) {
       const id = el.dataset.id, i = lib(id); if (!isAdmin() || !i || !i.kad || !confirm('Pisahkan semula kad-kad ni?')) return;
-      kadDari(i).forEach(k => DB.merge('lib/' + k._id, { dlm: '' })); DB.del('lib/' + id); S.open = ''; render(); toast('Kad dipisahkan');
+      kadDari(i).forEach(k => DB.merge('lib/' + k._id, { dlm: '' })); DB.del('lib/' + id); S.susun = ''; S.open = ''; render(); toast('Kad dipisahkan');
     },
     dtag(el) {
       const p = el.dataset.p, t = el.dataset.t; if (!isAdmin()) return;
@@ -1418,7 +1448,7 @@
       if (t.id === 'f-file') { S.formImg = await resize(f, 900, 0.7); if (S.formImg.length > 380000) S.formImg = await resize(f, 700, 0.55); $('#f-prev').innerHTML = `<img class="arimg" src="${S.formImg}" alt="">`; }
     } catch (e) { toast('Gambar tak dapat dibaca'); }
   });
-  document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.gb) gbNombor(ev.target.dataset.gb, +ev.target.value); });
+  document.addEventListener('change', ev => { const d = ev.target.dataset || {}; if (d.gb) gbNombor(d.gb, +ev.target.value); if (d.sk) kadPindah(d.sk, +ev.target.value); if (d.masuk && ev.target.value) kadMasuk(d.masuk, ev.target.value); });
   document.addEventListener('scroll', ev => {             // swipe kad gabungan: ingat kedudukan, gerakkan titik
     const g = ev.target; if (!g.classList || !g.classList.contains('kad-g') || !g.clientWidth) return;
     const n = Math.round(g.scrollLeft / g.clientWidth); if (n === (S.kad[g.dataset.kad] || 0)) return;
