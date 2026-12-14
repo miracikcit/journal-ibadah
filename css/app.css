@@ -534,12 +534,15 @@ button.ak-tag{min-height:40px}
 .kad-s{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:0 2px;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:8px}
 .kad-e{align-self:flex-start;margin:0}
 .kad-t{display:flex;justify-content:center;gap:7px;padding:4px 0}.kad-t i{width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.35}.kad-t i.on{opacity:1;background:var(--brass)}
-.gb-r{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:9px 2px}
-.gb-b{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;color:var(--ink);font:inherit}.gb-b .ttl,.gb-b .sm{display:block}
-.gb-n{flex:0 0 54px;width:54px;height:46px;border-radius:14px;border:2px solid var(--brass);background:transparent;color:var(--ink);font:inherit;font-size:18px;font-weight:800;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;padding:0}
-.gb-r.on .gb-n{background:var(--brass);color:var(--bg)}
-#gb-list{max-height:42vh;overflow-y:auto}.btn:disabled{opacity:.5}
+.gb-k{display:inline-flex;align-items:center;gap:10px;line-height:1.2}
+.gb-n{width:64px;height:50px;border-radius:14px;border:2px solid var(--brass);background:transparent;color:var(--ink);font:inherit;font-size:20px;font-weight:800;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;padding:0}
+.gb-n.on{background:var(--brass);color:var(--bg)}
+#gbbar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;gap:8px;align-items:center;max-width:520px;margin:0 auto;padding:10px 12px;background:var(--bg);border-top:2px solid var(--brass);box-shadow:0 -6px 18px #0003}
+#gbbar[hidden]{display:none}#gbbar input{flex:1;min-width:0;height:46px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
+#gbbar .btn{flex:none}body.gb-ada #app{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.btn:disabled{opacity:.5}
 .f-isi:not([hidden]){display:contents}
 .row:has(.kad-g){scroll-margin-top:calc(90px + env(safe-area-inset-top,0px))}
 .kad-g{align-items:flex-start;overflow-y:hidden;transition:height .2s}
 @media (prefers-reduced-motion:reduce){.kad-g{transition:none}}
+body.gb-ada .toast{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
