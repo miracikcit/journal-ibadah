@@ -550,3 +550,4 @@ body.gb-ada .toast{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
 .kad-atas{display:flex;align-items:center;gap:14px;scroll-margin-top:calc(16px + env(safe-area-inset-top,0px))}
 .baru-l{display:flex;flex-direction:column;gap:2px}.baru-b{display:flex;align-items:center;gap:10px;min-height:46px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-weight:600;padding:6px 0}
 .doa-buka{scroll-margin-top:calc(90px + env(safe-area-inset-top,0px))}
+.kad-no{align-self:flex-start;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}.kad-no b{font-size:24px;color:var(--brass)}

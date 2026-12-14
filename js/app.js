@@ -348,7 +348,7 @@
   /* kad bergilir: leret (scroll snap) ikut turutan yang dipilih; titik kecil sahaja sebagai penunjuk. Kedudukan diingat semasa skrin dilukis semula. */
   function gabungan(it) {
     const ks = kadDari(it), kini = Math.min(S.kad[it._id] || 0, ks.length - 1);
-    return `<div class="kad-g" data-kad="${esc(it._id)}" tabindex="0" role="group" aria-label="${ks.length} kad, leret ke kiri untuk kad seterusnya">${ks.map((k, n) => `<div class="kad-s" aria-label="Kad ${n + 1} dari ${ks.length}">${bacaan(k)}${isAdmin() ? `<button class="lnk kad-e" data-act="form" data-id="${esc(k._id)}">Edit kad ini</button>` : ''}</div>`).join('')}</div>
+    return `<div class="kad-g" data-kad="${esc(it._id)}" tabindex="0" role="group" aria-label="${ks.length} kad, leret ke kiri untuk kad seterusnya">${ks.map((k, n) => `<div class="kad-s" aria-label="Kad ${n + 1} dari ${ks.length}"><div class="kad-no" aria-hidden="true"><b>${n + 1}</b> / ${ks.length}</div>${bacaan(k)}${isAdmin() ? `<button class="lnk kad-e" data-act="form" data-id="${esc(k._id)}">Edit kad ini</button>` : ''}</div>`).join('')}</div>
       <div class="kad-t" aria-hidden="true">${ks.map((k, n) => `<i class="${n === kini ? 'on' : ''}"></i>`).join('')}</div>`;
   }
   function bacaan(it) {
@@ -567,15 +567,15 @@
     return (c ? `<p class="sm" role="status">${list.length ? list.length + ' doa dijumpai' : ''}</p>` : `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => [c, c]).concat(TAG_DOA).map(c => `<button class="${c[0] === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c[0]}">${c[1]}</button>`).join('')}</div>`) +
       (!c && S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row doa-buka" id="doa-${esc(i._id)}" style="flex-direction:column;align-items:stretch;gap:8px">
-          ${barisDoa(i, 'open')}${adm ? gbKotak(i._id) : ''}${bacaan(i)}
+          ${barisDoa(i, 'open')}${adm && (!i.kad || gbPilihan().length) ? gbKotak(i._id) : ''}${bacaan(i)}
           <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button>${i.kad ? `<button class="btn ghost" data-act="pisah" data-id="${esc(i._id)}">Pisahkan</button>` : ''}<button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div>${tagBtn(i, 'lib')}</div>`
         : barisDoa(i, 'open'))).join('')}</div>`
         : `<p class="empty">${c ? 'Tiada doa untuk “' + esc(S.cari.trim()) + '”. Cuba satu perkataan sahaja. Amalan dan zikir ada dalam tab masing-masing.' : 'Belum ada dalam kategori ni.'}</p>`);
   }
   function doaForm(o) {
-    const e = o.item || {}, adm = isAdmin();
+    const e = o.item || {}, adm = isAdmin(), ind = o.id && e.dlm && lib(e.dlm), ks = ind && ind.kad ? kadDari(ind) : [], no = ks.findIndex(k => k._id === o.id) + 1;   // no = nombor kad dalam doa gabungan
     S.formImg = e.img || '';
-    return `<div class="in">${head(o.item ? 'Edit doa' : adm ? 'Tambah doa' : 'Cadang doa', adm ? '' : 'Keluar lepas Mira luluskan')}
+    return `<div class="in">${head(no ? `Edit kad ${no} / ${ks.length}` : o.item ? 'Edit doa' : adm ? 'Tambah doa' : 'Cadang doa', adm ? '' : 'Keluar lepas Mira luluskan')}
       ${field('f-t', 'Tajuk', `<input id="f-t" value="${esc(e.t || '')}">`)}
       ${field('f-cat', 'Kategori', `<select id="f-cat">${opts(CATS, e.cat || 'Harian')}</select>`)}
       ${field('f-sub', 'Jenis niat (kalau kategori Niat)', `<select id="f-sub">${opts(NIAT_SUB, e.sub || NIAT_SUB[0])}</select>`)}
@@ -589,6 +589,7 @@
       ${field('f-bm', 'Maksud BM', `<textarea id="f-bm">${esc(e.bm || '')}</textarea>`)}
       ${field('f-en', 'Maksud EN', `<textarea id="f-en">${esc(e.en || '')}</textarea>`)}</div>
       <button class="btn wide" data-act="formSave" data-id="${esc(o.id || '')}" data-cad="${esc(o.cad || '')}">${adm ? 'Simpan' : 'Hantar cadangan'}</button>
+      ${adm && o.id ? `<button class="btn warn wide" data-act="padam" data-id="${esc(o.id)}">${no ? 'Padam kad ini' : 'Padam doa ini'}</button>` : ''}
       <button class="btn ghost wide" data-act="tutup">Batal</button></div>`;
   }
 
@@ -1234,7 +1235,17 @@
     lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, bersihCad(c)); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
     tolak(el) { if (isAdmin() && confirm('Tolak cadangan ni? Ia akan dibuang.')) { DB.del('cad/' + el.dataset.id); toast('Ditolak'); } },
     padam(el) {
-      const id = el.dataset.id, kd = kadDari(lib(id) || {});
+      const id = el.dataset.id, kd = kadDari(lib(id) || {}), gid = (lib(id) || {}).dlm, ind = gid && lib(gid);
+      if (ind && ind.kad) {            // satu kad dalam doa gabungan: kad lain kekal, nombor dikira semula
+        const ks = kadDari(ind), no = ks.findIndex(k => k._id === id), baki = ks.filter(k => k._id !== id);
+        if (!isAdmin() || no < 0 || !confirm(`Padam kad ${no + 1} dari ${ks.length}? Kad lain kekal.`)) return;
+        if (baki.length > 1) DB.merge('lib/' + gid, { kad: baki.map(k => k._id) });
+        else { baki.forEach(k => DB.merge('lib/' + k._id, { dlm: '' })); DB.del('lib/' + gid); S.open = baki.length ? baki[0]._id : ''; }      // tinggal satu: jadi doa biasa
+        if (SEED[id]) DB.put('lib/' + id, { hapus: 1, at: Date.now() }); else DB.del('lib/' + id);
+        S.kad[gid] = Math.min(no, baki.length - 1);
+        if (S.sheet) closeSheet(); else render();
+        return toast('Kad dipadam');
+      }
       if (!isAdmin() || !confirm(kd.length ? 'Padam doa ni dan semua ' + kd.length + ' kad di dalamnya untuk semua orang? (Pisahkan = simpan kad berasingan)' : 'Padam doa ni untuk semua orang?')) return;
       kd.forEach(k => { if (SEED[k._id]) DB.put('lib/' + k._id, { hapus: 1, at: Date.now() }); else DB.del('lib/' + k._id); });
       if (SEED[id]) DB.put('lib/' + id, { hapus: 1, at: Date.now() }); else DB.del('lib/' + id);   // item terbina: tanda dipadam

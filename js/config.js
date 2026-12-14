@@ -12,6 +12,6 @@
   window.JI_CONFIG = {
     api: LOCAL ? '/api' : saved,
     apiEnc: LOCAL ? '' : ENC,
-    version: '2026.12.14-9'
+    version: '2026.12.14-10'
   };
 })();
