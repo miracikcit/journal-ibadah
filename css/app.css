@@ -513,3 +513,13 @@ html,body{touch-action:manipulation}button,a,input,select,textarea{touch-action:
 .ak .akm-card{flex-direction:column;justify-content:flex-start;text-align:center;gap:7px;padding:12px 4px 10px;min-height:128px;border-radius:20px}
 .akm-no{width:44px;height:44px}.akm-ct{width:100%;gap:3px;justify-items:center}.akm-ct b{font-size:15px;overflow-wrap:anywhere}.akm-ct small{font-size:12.5px;line-height:1.3}
 button.ak-tag{min-height:40px}
+
+/* gambar asal doa (14 Dis 2026) */
+.asal-b{align-self:flex-start;margin-top:4px}
+.asal-pop{position:fixed;inset:0;z-index:200;background:rgba(8,12,30,.92);overflow:auto;padding:calc(64px + env(safe-area-inset-top)) 12px 24px;-webkit-overflow-scrolling:touch}
+.asal-pop img{display:block;width:100%;max-width:640px;margin:0 auto;border-radius:12px}
+.asal-x{display:grid;place-items:center;padding:0;line-height:1;position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#0e1630;font-size:18px}
+.asal-ld{color:#fff;text-align:center;margin:30vh auto 0;max-width:260px}
+.asal-sp{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-4px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:asalsp .8s linear infinite}
+.asal-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin-top:12px;overflow:hidden}.asal-bar i{display:block;height:100%;width:0;background:#e3b75c}
+@keyframes asalsp{to{transform:rotate(1turn)}}

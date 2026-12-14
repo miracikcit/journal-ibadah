@@ -352,6 +352,7 @@
     if (rumi) h += `<div class="rumi">${esc(rumi)}</div>`;
     h += terjBox(bm, en);
     if (it.ref) h += `<div class="sm">${esc(it.ref)}</div>`;
+    if (it.asal) h += `<button class="btn ghost mini asal-b" data-act="asal" data-id="${esc(it.asal)}">Lihat gambar asal</button>`;
     return h;
   }
   const head = (t, s, right) => `<div class="ph-head"><div>${s ? `<div class="s">${esc(s)}</div>` : ''}<div class="t">${esc(t)}</div></div>${right || ''}</div>`;
@@ -1041,6 +1042,20 @@
       if (p.rc) delete p.rc[id];
       if (isAdmin() && oleh.some(o => o.uid !== S.uid)) p.rcOk = Object.assign({}, p.rcOk, { [id]: Math.max(Date.now(), oleh.at(-1).at) });
       DB.put('prof/' + S.uid, p); toast(rcSiapa(id).length ? 'Tanda kau dibuang' : 'Dibuang dari senarai Recheck');
+    },
+    /* screenshot asal doa dari Telegram (medan `asal` = id gambar dalam tab IMG); loader bar ikut masa sebab Apps Script tak beri kemajuan sebenar */
+    async asal(el) {
+      document.querySelector('.asal-pop')?.remove();
+      const p = document.createElement('div'); p.className = 'asal-pop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Gambar asal');
+      p.innerHTML = '<button class="asal-x" aria-label="Tutup">✕</button><div class="asal-ld" role="status"><i class="asal-sp"></i><span>Membuka gambar… <b>0%</b></span><div class="asal-bar"><i></i></div></div>';
+      p.addEventListener('click', ev => { if (ev.target === p || ev.target.closest('.asal-x')) p.remove(); });
+      document.body.append(p);
+      const t0 = Date.now(), jam = setInterval(() => { const n = Math.min(95, Math.round(100 * (1 - Math.exp(-(Date.now() - t0) / 2500)))); const b = p.querySelector('b'); if (!b || !p.isConnected) return clearInterval(jam); b.textContent = n + '%'; p.querySelector('.asal-bar i').style.width = n + '%'; }, 120);
+      try {
+        const d = await DB.imgGet(el.dataset.id); if (!d) throw new Error('tiada');
+        const im = new Image(); im.alt = 'Gambar asal doa'; im.src = d; p.querySelector('.asal-ld').replaceWith(im);
+      } catch (e) { p.querySelector('.asal-ld').innerHTML = '<span>Gambar tak dapat dibuka. Semak internet, kemudian cuba lagi.</span>'; }
+      clearInterval(jam);
     },
     lihat(el) { openSheet('lihat', { id: el.dataset.id }); },
     baca(el) { openSheet('baca', { slot: el.dataset.s, i: 0 }); },
