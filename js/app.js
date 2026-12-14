@@ -37,7 +37,7 @@
     sunat: [{ k: 's67', t: 'Al-Mulk', s: 'Sebelum tidur' }, { k: 's18', t: 'Al-Kahfi', s: 'Hari Jumaat' }, { k: 's32', t: 'As-Sajdah', s: 'Sebelum tidur' }, { k: 's56', t: 'Al-Waqi\'ah', s: 'Surah 56' }, { k: 's36', t: 'Yasin', s: 'Surah 36' }, { k: 'a2-255', t: 'Ayat Kursi', s: 'Al-Baqarah 255' }, { k: 'a2-285', t: 'Dua ayat akhir Al-Baqarah', s: 'Al-Baqarah 285 hingga 286' }]
   };
 
-  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, solatView: 'jejak', panduan: '', hm: null, fam: '', sheet: null };
+  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', cari: '', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, solatView: 'jejak', panduan: '', hm: null, fam: '', sheet: null };
 
   /* ---------- pembantu data ---------- */
   const me = () => DB.get('prof/' + S.uid) || {};
@@ -487,11 +487,33 @@
   }
 
   /* ---------- Doa (termasuk Niat dan peti lulus) ---------- */
+  /* carian (14 Dis 2026): semua kategori termasuk Niat; tajuk dulu, kemudian rumi / maksud / nota / rujukan / Arab (tanpa baris) */
+  const ringkas = s => String(s || '').normalize('NFD').replace(/[\p{M}'’‘ʿʾ`]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim();
+  function cariDoa() {
+    const kata = ringkas(S.cari).split(' ').filter(Boolean); if (!kata.length) return null;
+    const kena = h => kata.every(k => h.includes(k)), tj = [], isi = [];
+    libAll().filter(i => !i.zikir && i.cat !== 'Amalan').forEach(i => {
+      const q = qText(i) || {};
+      if (kena(ringkas(i.t))) tj.push(i);
+      else if (kena(ringkas([i.t, i.cat, i.sub, i.ref, i.rumi, i.bm, i.en, i.nota, i.ar, q.ru, q.bm, q.en, (q.ar || '').replace(/<[^>]*>/g, '')].join(' ')))) isi.push(i);
+    });
+    return { tj, isi };
+  }
   function vDoa() {
-    const adm = isAdmin(), cad = DB.list('cad/');
-    // tab Doa: doa sahaja (zikir dalam tab Zikir, amalan dalam tab Amalan)
+    const buka = !!S.open && doaList().some(i => i._id === S.open);
+    return doaAtas(buka) + (buka ? '' : `<div class="cari"><svg class="ic" aria-hidden="true"><use href="#i-cari"/></svg><input id="d-cari" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cari doa…" aria-label="Cari doa" value="${esc(S.cari)}"><button id="d-padam" data-act="cariPadam" aria-label="Padam carian" ${S.cari ? '' : 'hidden'}>✕</button></div>`) +
+      `<div id="doa-isi">${doaIsi()}</div>`;
+  }
+  // tab Doa: doa sahaja (zikir dalam tab Zikir, amalan dalam tab Amalan)
+  function doaList() {
+    const c = cariDoa(); if (c) return c.tj.concat(c.isi);
     let list = libAll().filter(i => !i.zikir && i.cat !== 'Amalan' && (S.doaCat === 'Semua' ? i.cat !== 'Niat' : i.cat === S.doaCat));
     if (S.doaCat === 'Niat') list = list.filter(i => (i.sub || NIAT_SUB[0]) === S.niatSub);
+    if (S.doaCat === 'Semua') list = list.slice().sort((a, b) => DOA_CATS.indexOf(a.cat) - DOA_CATS.indexOf(b.cat));   // sort stabil: susunan dalam kategori kekal
+    return list;
+  }
+  function doaAtas(buka) {
+    const adm = isAdmin(), cad = DB.list('cad/');
     const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
         <span class="ttl">${esc(tajuk(c.t))}</span><span class="sm">Dari ${esc((DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${bacaan(c)}
         <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div></div>`).join('')}</div>` : '';
@@ -500,22 +522,24 @@
     const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
         <p class="sm" style="overflow-wrap:anywhere">Doa yang kau tambah sebelum sync keluarga hidup: ${lama.slice(0, 5).map(i => esc(tajuk(i.t))).join(', ')}${lama.length > 5 ? ', …' : ''}</p>
         <div class="btns"><button class="btn" data-act="lamaMasuk">Bawa masuk ${lama.length} doa</button><button class="btn ghost" data-act="lamaTutup">Abaikan</button></div></div>` : '';
-    if (S.doaCat === 'Semua') list = list.slice().sort((a, b) => DOA_CATS.indexOf(a.cat) - DOA_CATS.indexOf(b.cat));   // sort stabil: susunan dalam kategori kekal
-    const tajukKump = (i, n) => S.doaCat === 'Semua' && (!n || list[n - 1].cat !== i.cat) ? `<span class="lbl kc">${esc(i.cat || 'Lain-lain')}</span>` : '';
-    const buka = !!S.open && list.some(i => i._id === S.open);
     const kanan = buka ? '<button class="btn ghost" data-act="tutupDoa">‹ Kembali</button>'
       : `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`;
     const atas = buka ? '<div class="lekat">' + head('Doa', '', kanan) + '</div>' :
       skyHead('Doa', 'Doa harian dan niat', '<div class="btns">' + kanan + modeBtn() + '</div>');
     return atas + lamaBox + inbox +
-      (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '') +
-      `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
-      (S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
+      (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '');
+  }
+  function doaIsi() {
+    const adm = isAdmin(), c = cariDoa(), list = doaList();
+    const label = (i, n) => c ? (!n && c.tj.length ? 'Tajuk' : n === c.tj.length ? 'Dalam bacaan dan maksud' : '') : S.doaCat === 'Semua' && (!n || list[n - 1].cat !== i.cat) ? i.cat || 'Lain-lain' : '';
+    const tajukKump = (i, n) => { const l = label(i, n); return l ? `<span class="lbl kc">${esc(l)}</span>` : ''; };
+    return (c ? `<p class="sm" role="status">${list.length ? list.length + ' doa dijumpai' : ''}</p>` : `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>`) +
+      (!c && S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
           ${barisDoa(i, 'open')}${bacaan(i)}
           <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div></div>`
         : barisDoa(i, 'open'))).join('')}</div>`
-        : '<p class="empty">Belum ada dalam kategori ni.</p>');
+        : `<p class="empty">${c ? 'Tiada doa untuk “' + esc(S.cari.trim()) + '”. Cuba satu perkataan sahaja. Amalan dan zikir ada dalam tab masing-masing.' : 'Belum ada dalam kategori ni.'}</p>`);
   }
   function doaForm(o) {
     const e = o.item || {}, adm = isAdmin();
@@ -907,6 +931,9 @@
       $('#sunat-hari').innerHTML = sunatHari();
       $('#qada').innerHTML = qadaRows();
       $('#musafir-log').innerHTML = musafirLog();
+    } else if (S.tab === 'doa' && document.activeElement?.id === 'd-cari') {
+      // sedang menaip carian: lukis senarai sahaja supaya papan kekunci phone tak tertutup
+      $('#doa-isi').innerHTML = doaIsi(); $('#d-padam').hidden = !S.cari;
     } else app.innerHTML = VIEWS[S.tab]();
     if (S.sheet) {
       // borang: jangan lukis semula masa pengguna menaip
@@ -923,7 +950,7 @@
 
   /* ---------- tindakan ---------- */
   const A = {
-    tab(el) { S.tab = el.dataset.t; S.fam = ''; S.open = ''; S.panduan = ''; window.scrollTo(0, 0); closeSheet(); },
+    tab(el) { S.tab = el.dataset.t; S.fam = ''; S.open = ''; S.cari = ''; S.panduan = ''; window.scrollTo(0, 0); closeSheet(); },
     mode() { DB.ls.set('mode', mode() === 'gelap' ? 'cerah' : 'gelap'); render(); },
     asize(el) {   // Profil ialah borang (tak dilukis semula supaya taipan tak hilang): tukar terus pada halaman
       DB.ls.set('asize', +el.dataset.n || 0); document.documentElement.style.setProperty('--asize', ASIZE[asize()][0]);
@@ -1035,7 +1062,8 @@
     nsub(el) { S.niatSub = el.dataset.c; S.open = ''; render(); },
     lang() { const l = DB.ls.get('lang', 'bm') === 'bm' ? 'en' : 'bm'; DB.ls.set('lang', l); document.documentElement.setAttribute('data-lang', l); },
     tutupDoa() { S.open = ''; render(); window.scrollTo(0, 0); },
-    open(el) { S.open = S.open === el.dataset.id ? '' : el.dataset.id; render(); },
+    cariPadam() { S.cari = ''; const i = $('#d-cari'); i.value = ''; i.focus(); render(); },
+    open(el) { $('#d-cari')?.blur(); S.open = S.open === el.dataset.id ? '' : el.dataset.id; render(); },
     form(el) {
       const id = el.dataset.id || '', cad = el.dataset.cad || '';
       openSheet('form', { id, cad, item: id ? lib(id) : cad ? DB.get('cad/' + cad) : null });
@@ -1255,9 +1283,11 @@
     } catch (e) { toast('Gambar tak dapat dibaca'); }
   });
   document.addEventListener('input', ev => {            // jana nama Jawi masa menaip nama, selagi Jawi belum disentuh
+    if (ev.target.id === 'd-cari') { S.cari = ev.target.value; S.open = ''; $('#doa-isi').innerHTML = doaIsi(); $('#d-padam').hidden = !S.cari; hydrate(); }
     if (ev.target.id === 'pf-jawi') S.jawiManual = true;
     if (ev.target.id === 'pf-name' && !S.jawiManual) { const j = $('#pf-jawi'); if (j) j.value = jawi(ev.target.value); }
   });
+  document.addEventListener('keydown', ev => { if (ev.target.id === 'd-cari' && ev.key === 'Enter') ev.target.blur(); });
   window.addEventListener('ji-nota', e => toast(e.detail));
   window.addEventListener('ji-penuh', () => toast('Simpanan phone penuh. Buang gambar yang besar.'));
 

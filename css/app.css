@@ -50,6 +50,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .kp .kv{width:14px;text-align:center;color:var(--mute);font-weight:700}
 .kp.on .ttl{color:var(--pine)}
 .row.anak{padding-left:12px}
+/* carian tab Doa; font 16px = iPhone tak zoom sendiri */
+#doa-isi{display:contents}
+.cari{display:flex;align-items:center;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:0 6px 0 14px;min-height:46px;color:var(--mute)}
+.cari:focus-within{border-color:var(--pine)}
+.cari svg{width:18px;height:18px;flex:none}
+.cari input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-size:16px;padding:10px 0;outline:0;appearance:none;-webkit-appearance:none}
+.cari input::-webkit-search-cancel-button{display:none}
+.cari button{width:36px;height:36px;flex:none;text-align:center;color:var(--mute)}
 /* baris doa / amalan: tajuk kiri, label sumber + butang RECHECK kanan */
 .rt{flex:1;min-width:0;min-height:42px;text-align:left}
 .rk{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
