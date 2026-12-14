@@ -1019,6 +1019,7 @@
   /* ---------- render ---------- */
   const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal, solat: vSolat, recheck: vRecheck };
   function render() {
+    if (KL.jalan) { KL.tunda = true; return; }       // tengah swipe kad: lukis selepas berhenti
     const app = $('#app'), tb = $('#tabbar'), sh = $('#sheet');
     document.documentElement.dataset.mode = mode();
     document.documentElement.style.setProperty('--asize', ASIZE[asize()][0]);
@@ -1050,10 +1051,24 @@
     hydrate();
   }
   /* tinggi ikut kad yang sedang dibuka (bukan kad paling panjang); dikira semula bila isi / fon siap dimuat */
+  const KAD_JARAK = 28, kadLangkah = g => g.clientWidth + KAD_JARAK;      // sama dengan column-gap .kad-g
+  const KL = { sentuh: false, jalan: false, t: 0, tunda: false };          // semasa swipe: jangan ubah tinggi / lukis semula, kad boleh tersangkut separuh
+  function kadHenti(g) {              // swipe dah berhenti: pastikan tepat pada satu kad, baru kemas tinggi dan titik
+    clearTimeout(KL.t);
+    if (KL.sentuh && Date.now() - KL.mula < 5000) { KL.t = setTimeout(() => kadHenti(g), 400); return; }      // jari masih di skrin (had 5 s, kalau touchend terlepas)
+    KL.sentuh = false;
+    if (g.isConnected) {
+      const n = Math.max(0, Math.min(g.children.length - 1, Math.round(g.scrollLeft / kadLangkah(g)))), x = n * kadLangkah(g);
+      if (Math.abs(g.scrollLeft - x) > 2 && !KL.paksa) { KL.paksa = true; g.scrollTo({ left: x, behavior: 'smooth' }); KL.t = setTimeout(() => kadHenti(g), 350); return; }
+      if (Math.abs(g.scrollLeft - x) > 2) g.scrollLeft = x;
+      S.kad[g.dataset.kad] = n; kadTinggi(g); if (g.nextElementSibling) [...g.nextElementSibling.children].forEach((t, k) => t.classList.toggle('on', k === n));
+    }
+    KL.paksa = KL.jalan = false; if (KL.tunda) { KL.tunda = false; render(); }
+  }
   const kadTinggi = g => { const k = g.children[S.kad[g.dataset.kad] || 0]; if (k && k.offsetHeight) g.style.height = k.offsetHeight + 'px'; };
-  const KADRO = new ResizeObserver(es => new Set(es.map(e => e.target.parentElement).filter(Boolean)).forEach(kadTinggi));
+  const KADRO = new ResizeObserver(es => !KL.jalan && new Set(es.map(e => e.target.parentElement).filter(Boolean)).forEach(kadTinggi));
   function hydrate() {
-    document.querySelectorAll('.kad-g').forEach(g => { const n = S.kad[g.dataset.kad]; if (n) g.scrollLeft = n * g.clientWidth; kadTinggi(g); [...g.children].forEach(k => KADRO.observe(k)); });
+    document.querySelectorAll('.kad-g').forEach(g => { const n = S.kad[g.dataset.kad]; if (n) g.scrollLeft = n * kadLangkah(g); kadTinggi(g); [...g.children].forEach(k => KADRO.observe(k)); });
     MJ.fit(); if (document.fonts) document.fonts.ready.then(() => MJ.fit());
     document.querySelectorAll('img[data-img]:not([src])').forEach(im => { DB.imgGet(im.dataset.img).then(d => { if (d) im.src = d; }).catch(() => {}); });
   }
@@ -1449,11 +1464,16 @@
     } catch (e) { toast('Gambar tak dapat dibaca'); }
   });
   document.addEventListener('change', ev => { const d = ev.target.dataset || {}; if (d.gb) gbNombor(d.gb, +ev.target.value); if (d.sk) kadPindah(d.sk, +ev.target.value); if (d.masuk && ev.target.value) kadMasuk(d.masuk, ev.target.value); });
+  document.addEventListener('touchstart', ev => { if (ev.target.closest?.('.kad-g')) { KL.sentuh = true; KL.mula = Date.now(); KL.paksa = false; } }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(e => document.addEventListener(e, ev => {
+    if (!KL.sentuh || ev.touches.length) return; KL.sentuh = false;
+    const g = document.querySelector('.kad-g'); if (g && KL.jalan) { clearTimeout(KL.t); KL.t = setTimeout(() => kadHenti(g), 140); }
+  }, { passive: true }));
   document.addEventListener('scroll', ev => {             // swipe kad gabungan: ingat kedudukan, gerakkan titik
     const g = ev.target; if (!g.classList || !g.classList.contains('kad-g') || !g.clientWidth) return;
-    const n = Math.round(g.scrollLeft / g.clientWidth); if (n === (S.kad[g.dataset.kad] || 0)) return;
-    S.kad[g.dataset.kad] = n; kadTinggi(g); [...g.nextElementSibling.children].forEach((t, k) => t.classList.toggle('on', k === n));
-  }, true);
+    if (!KL.jalan && Math.abs(g.scrollLeft - (S.kad[g.dataset.kad] || 0) * kadLangkah(g)) < 2) return;
+    KL.jalan = true; clearTimeout(KL.t); KL.t = setTimeout(() => kadHenti(g), 140);
+    }, true);
   document.addEventListener('input', ev => {            // jana nama Jawi masa menaip nama, selagi Jawi belum disentuh
     if (ev.target.id === 'd-cari') { S.cari = ev.target.value; S.open = ''; $('#doa-isi').innerHTML = doaIsi(); $('#d-padam').hidden = !S.cari; hydrate(); }
     if (ev.target.id === 'gb-t') gab().t = ev.target.value;

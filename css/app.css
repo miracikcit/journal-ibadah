@@ -556,3 +556,4 @@ body.gb-ada .toast{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
 .sk-a{display:flex;align-items:center;gap:8px}.sk-a .btn{min-width:46px;padding-left:0;padding-right:0}.sk-a .lnk{margin:0}.sk-x{color:var(--bad,#b3261e)}
 .sk-ar{font-family:var(--arab);font-size:24px;line-height:1.9;text-align:right}.sk-ru{font-size:17px;font-style:italic;line-height:1.5}.sk>.btn{align-self:flex-start}
 .sk-ke{width:100%;min-height:48px;border:1px solid var(--brass);border-radius:14px;background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:600;padding:0 12px}
+.kad-g{column-gap:28px}.kad-s{padding:0}
