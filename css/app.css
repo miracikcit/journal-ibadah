@@ -523,3 +523,8 @@ button.ak-tag{min-height:40px}
 .asal-sp{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-4px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:asalsp .8s linear infinite}
 .asal-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin-top:12px;overflow:hidden}.asal-bar i{display:block;height:100%;width:0;background:#e3b75c}
 @keyframes asalsp{to{transform:rotate(1turn)}}
+/* rumi doa sama besar dengan Arab + tag doa (14 Dis 2026, Mira) */
+.rumi.besar{font-size:calc(26px*var(--asize));line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.dtags{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.dtag{min-height:40px;padding:8px 14px;border-radius:12px;border:1.5px dashed var(--mute);background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:700}
+.dtag.on{border-style:solid;background:#e3b75c;border-color:#e3b75c;color:#0e1630}

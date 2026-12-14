@@ -13,6 +13,7 @@
 
   const SLOTS = [['tmalam', 'Tengah malam'], ['pagi', 'Pagi'], ['tengahari', 'Tengahari'], ['petang', 'Petang'], ['malam', 'Malam']];
   const SLOT_AMALAN = ['pagi', 'tengahari', 'petang', 'malam', 'tmalam'];
+  const TAG_DOA = [['tahajud', 'Tahajud'], ['taubat', 'Taubat']];   // tag doa (14 Dis 2026, Mira): medan `tag` [kunci], juga jadi menu dalam tab Doa
   const slotName = k => (SLOTS.find(s => s[0] === k) || ['', ''])[1];
   const FARDU = [['subuh', 'Subuh', 'pagi', '05:50'], ['zohor', 'Zohor', 'tengahari', '13:05'], ['asar', 'Asar', 'petang', '16:27'], ['maghrib', 'Maghrib', 'malam', '19:02'], ['isyak', 'Isyak', 'malam', '20:16']];
   const CATS = ['Harian', 'Perlindungan', 'Ampun', 'Diri', 'Anak', 'Pasangan', 'Keluarga', 'Niat', 'Amalan'];   // borang: semua
@@ -349,7 +350,7 @@
     else if (it.ar) h += `<div class="arab">${esc(it.ar)}</div>`;
     else if (it.img) h += /^i:/.test(it.img) ? `<img class="arimg" data-img="${esc(it.img.slice(2))}" alt="Ayat Arab">` : `<img class="arimg" src="${esc(it.img)}" alt="Ayat Arab">`;
     else if (it.q) h += '<div class="sm">Memuatkan ayat…</div>';
-    if (rumi) h += `<div class="rumi">${esc(rumi)}</div>`;
+    if (rumi) h += `<div class="rumi besar">${esc(rumi)}</div>`;
     h += terjBox(bm, en);
     if (it.ref) h += `<div class="sm">${esc(it.ref)}</div>`;
     if (it.asal) h += `<button class="btn ghost mini asal-b" data-act="asal" data-id="${esc(it.asal)}">Lihat gambar asal</button>`;
@@ -508,18 +509,25 @@
   // tab Doa: doa sahaja (zikir dalam tab Zikir, amalan dalam tab Amalan)
   function doaList() {
     const c = cariDoa(); if (c) return c.tj.concat(c.isi);
+    if (TAG_DOA.some(t => t[0] === S.doaCat)) return libAll().filter(i => !i.zikir && (i.tag || []).includes(S.doaCat));
     let list = libAll().filter(i => !i.zikir && i.cat !== 'Amalan' && (S.doaCat === 'Semua' ? i.cat !== 'Niat' : i.cat === S.doaCat));
     if (S.doaCat === 'Niat') list = list.filter(i => (i.sub || NIAT_SUB[0]) === S.niatSub);
     if (S.doaCat === 'Semua') list = list.slice().sort((a, b) => DOA_CATS.indexOf(a.cat) - DOA_CATS.indexOf(b.cat));   // sort stabil: susunan dalam kategori kekal
     return list;
   }
+  /* butang tag di bawah doa: pentadbir tekan untuk hidup / mati (p = 'lib' atau 'cad'); ahli lain nampak tag yang hidup sahaja */
+  const tagBtn = (i, p) => {
+    const on = i.tag || [];
+    if (!isAdmin()) return TAG_DOA.filter(t => on.includes(t[0])).map(t => `<span class="tag">${t[1]}</span>`).join('');
+    return `<div class="dtags"><span class="lbl">Tag</span>${TAG_DOA.map(t => `<button class="dtag ${on.includes(t[0]) ? 'on' : ''}" data-act="dtag" data-p="${p}/${esc(i._id)}" data-t="${t[0]}" aria-pressed="${on.includes(t[0])}">${on.includes(t[0]) ? '✓ ' : ''}${t[1]}</button>`).join('')}</div>`;
+  };
   /* doa dari Telegram (doa_auto.py Mac mini): `dari` + `semak` hanya untuk kotak Menunggu lulus, tak ikut masuk senarai doa */
   const bersihCad = c => { const d = Object.assign({}, c); delete d.semak; delete d.dari; return d; };
   function doaAtas(buka) {
     const adm = isAdmin(), cad = DB.list('cad/');
     const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
         <span class="ttl">${esc(tajuk(c.t))}</span><span class="sm">Dari ${esc(c.dari ? c.dari + ' (Telegram)' : (DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${c.semak ? `<div class="nota"><b>Semak:</b> ${esc(c.semak)}</div>` : ''}${bacaan(c)}
-        <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div></div>`).join('')}</div>` : '';
+        <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div>${tagBtn(c, 'cad')}</div>`).join('')}</div>` : '';
     const mineCad = !adm ? cad.filter(c => c.by === S.uid) : [];
     const lama = adm && !DB.ls.get('lamaTutup', 0) ? DB.lama() : [];
     const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
@@ -536,11 +544,11 @@
     const adm = isAdmin(), c = cariDoa(), list = doaList();
     const label = (i, n) => c ? (!n && c.tj.length ? 'Tajuk' : n === c.tj.length ? 'Dalam bacaan dan maksud' : '') : S.doaCat === 'Semua' && (!n || list[n - 1].cat !== i.cat) ? i.cat || 'Lain-lain' : '';
     const tajukKump = (i, n) => { const l = label(i, n); return l ? `<span class="lbl kc">${esc(l)}</span>` : ''; };
-    return (c ? `<p class="sm" role="status">${list.length ? list.length + ' doa dijumpai' : ''}</p>` : `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>`) +
+    return (c ? `<p class="sm" role="status">${list.length ? list.length + ' doa dijumpai' : ''}</p>` : `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => [c, c]).concat(TAG_DOA).map(c => `<button class="${c[0] === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c[0]}">${c[1]}</button>`).join('')}</div>`) +
       (!c && S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
           ${barisDoa(i, 'open')}${bacaan(i)}
-          <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div></div>`
+          <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div>${tagBtn(i, 'lib')}</div>`
         : barisDoa(i, 'open'))).join('')}</div>`
         : `<p class="empty">${c ? 'Tiada doa untuk “' + esc(S.cari.trim()) + '”. Cuba satu perkataan sahaja. Amalan dan zikir ada dalam tab masing-masing.' : 'Belum ada dalam kategori ni.'}</p>`);
   }
@@ -1042,6 +1050,11 @@
       if (p.rc) delete p.rc[id];
       if (isAdmin() && oleh.some(o => o.uid !== S.uid)) p.rcOk = Object.assign({}, p.rcOk, { [id]: Math.max(Date.now(), oleh.at(-1).at) });
       DB.put('prof/' + S.uid, p); toast(rcSiapa(id).length ? 'Tanda kau dibuang' : 'Dibuang dari senarai Recheck');
+    },
+    dtag(el) {
+      const p = el.dataset.p, t = el.dataset.t; if (!isAdmin()) return;
+      const on = (p.startsWith('lib/') ? lib(p.slice(4)) : DB.get(p) || {})?.tag || [];
+      DB.merge(p, { tag: on.includes(t) ? on.filter(x => x !== t) : on.concat(t) });   // doa terbina: hanya medan tag menindih seed
     },
     /* screenshot asal doa dari Telegram (medan `asal` = id gambar dalam tab IMG); loader bar ikut masa sebab Apps Script tak beri kemajuan sebenar */
     async asal(el) {
