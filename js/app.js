@@ -22,7 +22,7 @@
   const KUMP = ['Solat', 'Surah Dan Ayat', 'Zikir Harian', 'Rezeki Dan Hajat', 'Rumah, Anak Dan Kesihatan', 'Ramadhan Dan Puasa', 'Lain-lain'];
   const SRC = { quran: ['Al-Quran', 'q'], hadis: ['Hadis', 'h'], kongsi: ['Amalan dikongsi', 'a'], umum: ['', ''] };
   const ZSETS = ['Lepas solat', 'Pagi', 'Petang', 'Sebelum tidur', 'Bebas'];
-  const TABS = [['home', 'Home'], ['doa', 'Doa'], ['amal', 'Amalan'], ['zikir', 'Zikir'], ['haf', 'Hafalan'], ['puasa', 'Puasa'], ['solat', 'Solat'], ['cal', 'Hari Penting'], ['fam', 'Keluarga']];
+  const TABS = [['home', 'Home'], ['doa', 'Doa'], ['amal', 'Amalan'], ['zikir', 'Zikir'], ['haf', 'Hafalan'], ['puasa', 'Puasa'], ['solat', 'Solat'], ['cal', 'Hari Penting'], ['fam', 'Keluarga'], ['recheck', 'Recheck']];
   const UTAMA = 5;
   const sistemGelap = matchMedia('(prefers-color-scheme: dark)');
   const mode = () => DB.ls.get('mode', sistemGelap.matches ? 'gelap' : 'cerah');
@@ -318,6 +318,27 @@
 
   /* ---------- kepingan paparan ---------- */
   const avatar = (p, cls) => `<span class="av ${cls || ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(String(p.name || '?').slice(0, 2))}</span>`;
+  /* ---------- Recheck: doa / amalan yang perlu disemak balik (14 Dis 2026) ----------
+     Tanda disimpan dalam profil penanda: prof/<uid>.rc = { <id doa>: masa }, jadi semua ahli nampak tanpa ubah Code.gs.
+     Ahli buang tanda sendiri sahaja. Pentadbir buang tanda sesiapa: prof/<pentadbir>.rcOk = { <id doa>: masa }, tanda sebelum masa tu tak dikira. */
+  function rcOk(id) { return Math.max(0, ...ahli().filter(p => p.admin).map(p => +(p.rcOk || {})[id] || 0)); }
+  const rcSiapa = id => { const ok = rcOk(id); return ahli().filter(p => +(p.rc || {})[id] > ok).map(p => ({ uid: p._id, name: p.name, at: +p.rc[id] })).sort((a, b) => a.at - b.at); };
+  const rcSenarai = () => [...new Set(ahli().flatMap(p => Object.keys(p.rc || {})))]
+    .map(id => ({ id, it: lib(id), oleh: rcSiapa(id) })).filter(x => x.it && x.oleh.length)
+    .sort((a, b) => b.oleh.at(-1).at - a.oleh.at(-1).at);
+  const rcBoleh = oleh => isAdmin() || oleh.some(o => o.uid === S.uid);   // boleh buang dari senarai
+  function rcBtn(id) {
+    const on = rcSiapa(id).length > 0;
+    return `<button class="rcb ${on ? 'on' : ''}" data-act="recheck" data-id="${esc(id)}" aria-pressed="${on}">${on ? '✓ ' : ''}RECHECK</button>`;
+  }
+  /* satu baris senarai doa / amalan: tajuk (buka), label sumber dan butang RECHECK */
+  const barisDoa = (i, act, c) => `<div class="row ${c || ''}"><button class="rt" data-act="${act}" data-id="${esc(i._id)}"><span class="ttl">${esc(tajuk(i.t))}</span></button><span class="rk">${srcTag(i)}${rcBtn(i._id)}</span></div>`;
+  function vRecheck() {
+    const list = rcSenarai(), tgl = at => { const d = new Date(at); return d.getDate() + ' ' + H.MM[d.getMonth()].slice(0, 3); };
+    return skyHead('Recheck', list.length ? list.length + ' perlu disemak balik' : 'Doa dan amalan untuk disemak balik') + (list.length
+      ? `<div class="box">${list.map(x => `<div class="row"><button class="rt" data-act="lihat" data-id="${esc(x.id)}"><span class="ttl">${esc(tajuk(x.it.t))}</span><br><span class="sm">${esc(x.it.cat || 'Doa')} · ${x.oleh.map(o => esc(o.name) + ', ' + tgl(o.at)).join(' · ')}</span></button>${rcBoleh(x.oleh) ? `<button class="btn ghost mini" data-act="rcSiap" data-id="${esc(x.id)}">${isAdmin() ? 'Dah semak' : 'Buang'}</button>` : ''}</div>`).join('')}</div>`
+      : '<p class="empty">Belum ada. Tekan RECHECK pada mana-mana doa atau amalan untuk masukkan ke sini.</p>');
+  }
   const srcTag = it => { const s = SRC[it.src] || SRC.umum; return s[0] ? `<span class="tag ${s[1]}">${s[0]}</span>` : ''; };
   function bacaan(it) {
     let h = '';
@@ -460,7 +481,7 @@
       const isi = amal.filter(x => kumpOf(x) === k); if (!isi.length) return '';
       const on = S.kump === k;
       return `<button class="row kp ${on ? 'on' : ''}" data-act="kump" data-c="${esc(k)}" aria-expanded="${on}"><span class="grow ttl">${esc(k)}</span><span class="sm num">${isi.length}</span><span class="kv">${on ? '▾' : '›'}</span></button>` +
-        (on ? isi.map(i => `<button class="row anak" data-act="lihat" data-id="${esc(i._id)}"><span class="grow ttl">${esc(tajuk(i.t))}</span>${srcTag(i)}</button>`).join('') : '');
+        (on ? isi.map(i => barisDoa(i, 'lihat', 'anak')).join('') : '');
     }).join('')}</div>` : '';
     return skyHead('Amalan', 'Amalan dan cadangan ikut waktu') + senarai + `<span class="lbl" style="padding:0 4px">Cadangan ikut waktu</span><div class="box"><div class="tl">${tl}</div></div>`;
   }
@@ -491,9 +512,9 @@
       `<div class="menu">${['Semua'].concat(DOA_CATS).map(c => `<button class="${c === S.doaCat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>` +
       (S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
-          <button class="row" style="min-height:0" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(tajuk(i.t))}</span>${srcTag(i)}</button>${bacaan(i)}
+          ${barisDoa(i, 'open')}${bacaan(i)}
           <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div></div>`
-        : `<button class="row" data-act="open" data-id="${esc(i._id)}"><span class="grow ttl">${esc(tajuk(i.t))}</span>${srcTag(i)}</button>`)).join('')}</div>`
+        : barisDoa(i, 'open'))).join('')}</div>`
         : '<p class="empty">Belum ada dalam kategori ni.</p>');
   }
   function doaForm(o) {
@@ -775,7 +796,7 @@
   function shLihat(o) {
     const it = lib(o.id); if (!it) return '';
     return `<div class="in">${head(tajuk(it.t), it.cat || '', srcTag(it))}${hasBacaan(it) || it.src === 'quran' ? `<div class="box">${bacaan(it)}</div>` : '<p class="sm">Amalan ni tiada bacaan khusus.</p>'}
-      <button class="btn wide" data-act="addLib" data-id="${esc(o.id)}">+ Dashboard aku</button>${isAdmin() ? `<div class="btns"><button class="btn ghost" data-act="form" data-id="${esc(o.id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(o.id)}">Padam</button></div>` : ''}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
+      <button class="btn wide" data-act="addLib" data-id="${esc(o.id)}">+ Dashboard aku</button><div class="btns">${rcBtn(o.id)}</div>${isAdmin() ? `<div class="btns"><button class="btn ghost" data-act="form" data-id="${esc(o.id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(o.id)}">Padam</button></div>` : ''}<button class="btn ghost wide" data-act="tutup">Tutup</button></div>`;
   }
   function shAdd(o) {
     const it = o.id ? lib(o.id) : null;
@@ -867,7 +888,7 @@
   function closeSheet() { if (S.main) stopAudio(); S.sheet = null; S.photo = ''; render(); }
 
   /* ---------- render ---------- */
-  const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal, solat: vSolat };
+  const VIEWS = { home: vHome, fam: vFam, amal: vAmal, doa: vDoa, zikir: vZikir, haf: vHaf, puasa: vPuasa, cal: vCal, solat: vSolat, recheck: vRecheck };
   function render() {
     const app = $('#app'), tb = $('#tabbar'), sh = $('#sheet');
     document.documentElement.dataset.mode = mode();
@@ -978,6 +999,19 @@
       const e = { k: (id ? 'l-' : 'c-') + uidNew(), slot: val('a-slot'), tm: val('a-tm') };
       if (id) e.id = id; else e.t = t;
       setTl(tl => tl.concat([e])); closeSheet(); toast('Masuk garis masa ' + slotName(e.slot).toLowerCase());
+    },
+    recheck(el) {
+      const id = el.dataset.id, oleh = rcSiapa(id);
+      if (oleh.length && rcBoleh(oleh)) return A.rcSiap(el);
+      if (oleh.length) return toast('Dah ada dalam senarai Recheck');
+      const p = me(); p.rc = Object.assign({}, p.rc, { [id]: Math.max(Date.now(), rcOk(id) + 1) });
+      DB.put('prof/' + S.uid, p); toast('Masuk senarai Recheck');
+    },
+    rcSiap(el) {
+      const id = el.dataset.id, oleh = rcSiapa(id), p = me(); if (!rcBoleh(oleh)) return;
+      if (p.rc) delete p.rc[id];
+      if (isAdmin() && oleh.some(o => o.uid !== S.uid)) p.rcOk = Object.assign({}, p.rcOk, { [id]: Math.max(Date.now(), oleh.at(-1).at) });
+      DB.put('prof/' + S.uid, p); toast(rcSiapa(id).length ? 'Tanda kau dibuang' : 'Dibuang dari senarai Recheck');
     },
     lihat(el) { openSheet('lihat', { id: el.dataset.id }); },
     baca(el) { openSheet('baca', { slot: el.dataset.s, i: 0 }); },

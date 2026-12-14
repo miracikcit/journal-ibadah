@@ -50,6 +50,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .kp .kv{width:14px;text-align:center;color:var(--mute);font-weight:700}
 .kp.on .ttl{color:var(--pine)}
 .row.anak{padding-left:12px}
+/* baris doa / amalan: tajuk kiri, label sumber + butang RECHECK kanan */
+.rt{flex:1;min-width:0;min-height:42px;text-align:left}
+.rk{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.rcb{font-size:10px;font-weight:700;letter-spacing:.06em;border-radius:999px;border:1px solid var(--line);color:var(--mute);padding:6px 10px;white-space:nowrap}
+.rcb.on{border-color:var(--brass);background:var(--brass-soft);color:var(--brass)}
 .lbl.kc{color:var(--pine);padding-top:10px}
 .lbl.kc + .row{border-top:0}
 .grow{flex:1;min-width:0}
