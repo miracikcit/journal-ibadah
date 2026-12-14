@@ -546,3 +546,7 @@ button.ak-tag{min-height:40px}
 .kad-g{align-items:flex-start;overflow-y:hidden;transition:height .2s}
 @media (prefers-reduced-motion:reduce){.kad-g{transition:none}}
 body.gb-ada .toast{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
+.baru{flex:none;background:#b3261e;color:#fff;font-size:12px;font-weight:800;letter-spacing:.06em;border-radius:8px;padding:4px 9px}
+.kad-atas{display:flex;align-items:center;gap:14px;scroll-margin-top:calc(16px + env(safe-area-inset-top,0px))}
+.baru-l{display:flex;flex-direction:column;gap:2px}.baru-b{display:flex;align-items:center;gap:10px;min-height:46px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-weight:600;padding:6px 0}
+.doa-buka{scroll-margin-top:calc(90px + env(safe-area-inset-top,0px))}
