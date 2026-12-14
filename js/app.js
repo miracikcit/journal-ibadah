@@ -38,7 +38,7 @@
     sunat: [{ k: 's67', t: 'Al-Mulk', s: 'Sebelum tidur' }, { k: 's18', t: 'Al-Kahfi', s: 'Hari Jumaat' }, { k: 's32', t: 'As-Sajdah', s: 'Sebelum tidur' }, { k: 's56', t: 'Al-Waqi\'ah', s: 'Surah 56' }, { k: 's36', t: 'Yasin', s: 'Surah 36' }, { k: 'a2-255', t: 'Ayat Kursi', s: 'Al-Baqarah 255' }, { k: 'a2-285', t: 'Dua ayat akhir Al-Baqarah', s: 'Al-Baqarah 285 hingga 286' }]
   };
 
-  const S = { tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', cari: '', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, solatView: 'jejak', panduan: '', hm: null, fam: '', sheet: null };
+  const S = { kad: {}, gab: null, tab: 'home', uid: DB.auth.uid(), gate: 'kod', doaCat: 'Semua', cari: '', niatSub: 'Solat sunat', open: '', zset: 'Lepas solat', zi: 0, kump: '', rak: 'lazim', pm: null, solatView: 'jejak', panduan: '', hm: null, fam: '', sheet: null };
 
   /* ---------- pembantu data ---------- */
   const me = () => DB.get('prof/' + S.uid) || {};
@@ -50,11 +50,15 @@
   const lib = id => { const d = DB.get('lib/' + id); if (d && d.hapus) return null; return SEED[id] ? Object.assign({}, SEED[id], d || {}) : d; };
   /* susunan senarai (Mira, 3 Dis): Al-Quran, hadis, set asal, kemudian amalan dikongsi; dalam setiap satu ikut ord lalu tajuk */
   const susun = it => ({ quran: 0, hadis: 1, umum: 2, kongsi: 3 })[it.src] ?? 2;
+  /* doa gabungan (14 Dis 2026, Mira): dokumen dengan `kad` [id ikut turutan]; setiap kad kekal dokumen sendiri dengan `dlm` = id doa gabungan
+     dan tak disenaraikan berasingan. Pisahkan = kosongkan `dlm`, padam dokumen gabungan. */
+  const dalamGabung = i => !!i.dlm && !!(lib(i.dlm) || {}).kad;
+  const kadDari = i => (i.kad || []).map(id => { const k = lib(id); return k && Object.assign(k, { _id: id }); }).filter(Boolean);
   const libAll = () => [...new Set(Object.keys(SEED).concat(DB.list('lib/').map(i => i._id)))]
-    .map(id => { const it = lib(id); return it && Object.assign(it, { _id: id }); }).filter(Boolean)
+    .map(id => { const it = lib(id); return it && Object.assign(it, { _id: id }); }).filter(i => i && !dalamGabung(i))
     .sort((a, b) => susun(a) - susun(b) || (a.ord || 99) - (b.ord || 99) || String(a.t).localeCompare(String(b.t)));
   window.JI_libAll = libAll;   // untuk ujian automatik
-  const hasBacaan = it => !!(it && (it.ar || it.img || it.rumi || it.bm || it.en || it.nota || it.surah || (it.q && it.q.length)));
+  const hasBacaan = it => !!(it && (it.kad || it.ar || it.img || it.rumi || it.bm || it.en || it.nota || it.surah || (it.q && it.q.length)));
   /* data mushaf: ayat terpilih (data/ayat.json) dan surah penuh (data/quran/<n>.json) */
   const Q = { ayat: null, surah: {} };
   function qText(it) {
@@ -341,8 +345,15 @@
       : '<p class="empty">Belum ada. Tekan RECHECK pada mana-mana doa atau amalan untuk masukkan ke sini.</p>');
   }
   const srcTag = it => { const s = SRC[it.src] || SRC.umum; return s[0] ? `<span class="tag ${s[1]}">${s[0]}</span>` : ''; };
+  /* kad bergilir: leret (scroll snap) ikut turutan yang dipilih; titik kecil sahaja sebagai penunjuk. Kedudukan diingat semasa skrin dilukis semula. */
+  function gabungan(it) {
+    const ks = kadDari(it), kini = Math.min(S.kad[it._id] || 0, ks.length - 1);
+    return `<div class="kad-g" data-kad="${esc(it._id)}" tabindex="0" role="group" aria-label="${ks.length} kad, leret ke kiri untuk kad seterusnya">${ks.map((k, n) => `<div class="kad-s" aria-label="Kad ${n + 1} dari ${ks.length}">${bacaan(k)}${isAdmin() ? `<button class="lnk kad-e" data-act="form" data-id="${esc(k._id)}">Edit kad ini</button>` : ''}</div>`).join('')}</div>
+      <div class="kad-t" aria-hidden="true">${ks.map((k, n) => `<i class="${n === kini ? 'on' : ''}"></i>`).join('')}</div>`;
+  }
   function bacaan(it) {
     let h = '';
+    if (it.kad) return gabungan(it);
     if (it.nota) h += `<div class="nota">${esc(it.nota)}</div>`;
     if (it.surah) return h + surahBacaan(+it.surah) + (it.ref ? `<div class="sm">${esc(it.ref)}</div>` : '');
     const qt = qText(it), rumi = it.rumi || (qt && qt.ru), bm = it.bm || (qt && qt.bm), en = it.en || (qt && qt.en);
@@ -495,9 +506,9 @@
     const kata = ringkas(S.cari).split(' ').filter(Boolean); if (!kata.length) return null;
     const kena = h => kata.every(k => h.includes(k)), tj = [], isi = [];
     libAll().filter(i => !i.zikir && i.cat !== 'Amalan').forEach(i => {
-      const q = qText(i) || {};
+      const q = qText(i) || {}, anak = kadDari(i).map(k => { const w = qText(k) || {}; return [k.t, k.rumi, k.bm, k.en, k.nota, k.ar, k.ref, w.ru, w.bm, w.en, (w.ar || '').replace(/<[^>]*>/g, '')].join(' '); }).join(' ');
       if (kena(ringkas(i.t))) tj.push(i);
-      else if (kena(ringkas([i.t, i.cat, i.sub, i.ref, i.rumi, i.bm, i.en, i.nota, i.ar, q.ru, q.bm, q.en, (q.ar || '').replace(/<[^>]*>/g, '')].join(' ')))) isi.push(i);
+      else if (kena(ringkas([i.t, i.cat, i.sub, i.ref, i.rumi, i.bm, i.en, i.nota, i.ar, q.ru, q.bm, q.en, (q.ar || '').replace(/<[^>]*>/g, ''), anak].join(' ')))) isi.push(i);
     });
     return { tj, isi };
   }
@@ -527,7 +538,7 @@
     const adm = isAdmin(), cad = DB.list('cad/');
     const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
         <span class="ttl">${esc(tajuk(c.t))}</span><span class="sm">Dari ${esc(c.dari ? c.dari + ' (Telegram)' : (DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${c.semak ? `<div class="nota"><b>Semak:</b> ${esc(c.semak)}</div>` : ''}${bacaan(c)}
-        <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div>${tagBtn(c, 'cad')}</div>`).join('')}</div>` : '';
+        <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="gabung" data-p="cad/${esc(c._id)}">Gabung</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div>${tagBtn(c, 'cad')}</div>`).join('')}</div>` : '';
     const mineCad = !adm ? cad.filter(c => c.by === S.uid) : [];
     const lama = adm && !DB.ls.get('lamaTutup', 0) ? DB.lama() : [];
     const lamaBox = lama.length ? `<div class="box"><span class="lbl">Doa lama dalam phone ni (${lama.length})</span>
@@ -548,7 +559,7 @@
       (!c && S.doaCat === 'Niat' ? `<div class="seg">${NIAT_SUB.map(n => `<button class="${n === S.niatSub ? 'on' : ''}" data-act="nsub" data-c="${n}">${n}</button>`).join('')}</div>` : '') +
       (list.length ? `<div class="box">${list.map((i, n) => tajukKump(i, n) + (S.open === i._id ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
           ${barisDoa(i, 'open')}${bacaan(i)}
-          <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div>${tagBtn(i, 'lib')}</div>`
+          <div class="btns"><button class="btn" data-act="addLib" data-id="${esc(i._id)}">+ Dashboard aku</button>${adm ? `<button class="btn ghost" data-act="form" data-id="${esc(i._id)}">Edit</button><button class="btn ghost" data-act="gabung" data-p="lib/${esc(i._id)}">Gabung</button>${i.kad ? `<button class="btn ghost" data-act="pisah" data-id="${esc(i._id)}">Pisahkan</button>` : ''}<button class="btn warn" data-act="padam" data-id="${esc(i._id)}">Padam</button>` : ''}</div>${tagBtn(i, 'lib')}</div>`
         : barisDoa(i, 'open'))).join('')}</div>`
         : `<p class="empty">${c ? 'Tiada doa untuk “' + esc(S.cari.trim()) + '”. Cuba satu perkataan sahaja. Amalan dan zikir ada dalam tab masing-masing.' : 'Belum ada dalam kategori ni.'}</p>`);
   }
@@ -560,13 +571,14 @@
       ${field('f-cat', 'Kategori', `<select id="f-cat">${opts(CATS, e.cat || 'Harian')}</select>`)}
       ${field('f-sub', 'Jenis niat (kalau kategori Niat)', `<select id="f-sub">${opts(NIAT_SUB, e.sub || NIAT_SUB[0])}</select>`)}
       ${field('f-slot', 'Waktu dicadangkan', `<select id="f-slot">${opts([['', 'Tiada waktu khusus']].concat(SLOT_AMALAN.map(s => [s, slotName(s)])), e.slot || '')}</select>`)}
+      ${e.kad ? '<p class="sm">Isi setiap kad diubah dengan "Edit kad ini" di bawah kad tu.</p>' : ''}<div class="f-isi"${e.kad ? ' hidden' : ''}>
       ${field('f-src', 'Sumber', `<select id="f-src">${opts([['kongsi', 'Amalan dikongsi (social media)'], ['quran', 'Al-Quran'], ['hadis', 'Hadis'], ['umum', 'Tiada label']], e.src || 'kongsi')}</select>`)}
       ${field('f-ref', 'Rujukan (surah, ayat atau perawi)', `<input id="f-ref" value="${esc(e.ref || '')}">`)}
       <div class="field"><label>Gambar ayat Arab (screenshot, dipotong)</label><button class="btn ghost" data-act="pickImg" style="align-self:flex-start">${e.img ? 'Tukar gambar' : 'Pilih gambar'}</button><input type="file" id="f-file" accept="image/*" hidden><div id="f-prev">${e.img ? (/^i:/.test(e.img) ? `<img class="arimg" data-img="${esc(e.img.slice(2))}" alt="">` : `<img class="arimg" src="${esc(e.img)}" alt="">`) : ''}</div></div>
       ${field('f-nota', 'Nota / cara amal', `<textarea id="f-nota">${esc(e.nota || '')}</textarea>`)}
       ${field('f-rumi', 'Rumi', `<textarea id="f-rumi">${esc(e.rumi || '')}</textarea>`)}
       ${field('f-bm', 'Maksud BM', `<textarea id="f-bm">${esc(e.bm || '')}</textarea>`)}
-      ${field('f-en', 'Maksud EN', `<textarea id="f-en">${esc(e.en || '')}</textarea>`)}
+      ${field('f-en', 'Maksud EN', `<textarea id="f-en">${esc(e.en || '')}</textarea>`)}</div>
       <button class="btn wide" data-act="formSave" data-id="${esc(o.id || '')}" data-cad="${esc(o.cad || '')}">${adm ? 'Simpan' : 'Hantar cadangan'}</button>
       <button class="btn ghost wide" data-act="tutup">Batal</button></div>`;
   }
@@ -912,7 +924,26 @@
         ${Q.ayat && Q.ayat['1:1'] ? `<div class="arab" style="text-align:center">${esc(Q.ayat['1:1'].ar)}</div>` : ''}</div>
       <button class="btn ghost wide" data-act="tutup">Tutup</button><p class="sm" style="text-align:center">Versi ${esc(window.JI_CONFIG.version)}</p></div>`;
   const shRejab = () => `<div class="in">${head('Malam 1 Rejab', 'List 20 doa', '<button class="btn ghost" data-act="tutup">Tutup</button>')}${[1, 2].map(n => `<img class="tnf" src="img/rejab-${n}.jpg" alt="List doa bahagian ${n}">`).join('')}</div>`;
-  const SH = { rejab: shRejab, lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon, ...MJ.sheets, ...AK.sheets };
+  /* Gabung: tekan doa ikut turutan bacaan, nombor = susunan swipe */
+  const gbItem = p => { const i = p.startsWith('cad/') ? DB.get(p) : lib(p.slice(4)); return i && Object.assign(i, { _p: p }); };
+  const gbTajuk = t => String(t || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  function gbSenarai() {
+    const g = S.gab, mula = gbItem(g.mula) || {}, kunci = ringkas(gbTajuk(mula.t)), cari = ringkas(g.cari).split(' ').filter(Boolean);
+    const semua = DB.list('cad/').map(c => Object.assign(c, { _p: 'cad/' + c._id, cad: 1 })).concat(libAll().filter(i => !i.zikir && i.cat !== 'Amalan').map(i => Object.assign(i, { _p: 'lib/' + i._id })));
+    const list = semua.filter(i => g.pilih.includes(i._p) || (cari.length ? cari.every(k => ringkas(i.t).includes(k)) : i._p === g.mula || i.cad || (kunci && ringkas(i.t).includes(kunci))));
+    list.sort((a, b) => (b._p === g.mula) - (a._p === g.mula));
+    return list.slice(0, 60).map(i => { const n = g.pilih.indexOf(i._p) + 1; return `<button class="gb-r ${n ? 'on' : ''}" data-act="gbPilih" data-p="${esc(i._p)}" aria-pressed="${!!n}"><span class="gb-n">${n || ''}</span><span class="grow"><span class="ttl">${esc(tajuk(i.t))}</span><span class="sm">${i.cad ? 'Menunggu lulus' : 'Dah ada dalam app'}${i.rumi ? ' · ' + esc(String(i.rumi).slice(0, 60)) : ''}</span></span></button>`; }).join('') || '<p class="empty">Tiada doa dijumpai.</p>';
+  }
+  function shGabung() {
+    if (!isAdmin() || !S.gab) return '';
+    return `<div class="in">${head('Gabung doa', 'Tekan ikut turutan bacaan')}
+      <div class="cari"><svg class="ic" aria-hidden="true"><use href="#i-cari"/></svg><input id="gb-cari" type="search" autocomplete="off" placeholder="Cari doa lain…" aria-label="Cari doa untuk digabung" value="${esc(S.gab.cari)}"></div>
+      <div id="gb-list">${gbSenarai()}</div>
+      ${field('gb-t', 'Tajuk', `<input id="gb-t" value="${esc(S.gab.t)}">`)}
+      <button class="btn wide" id="gb-ok" data-act="gbSimpan" disabled>Pilih sekurang-kurangnya 2</button>
+      <button class="btn ghost wide" data-act="tutup">Batal</button></div>`;
+  }
+  const SH = { gabung: shGabung, rejab: shRejab, lagi: () => `<div class="in lagi">${head('Lagi', '', '<button class="btn ghost" data-act="tutup">Tutup</button>')}<div class="lagi-grid">${TABS.slice(UTAMA).map(tabBtn).join('')}</div></div>`, entry: shEntry, lihat: shLihat, add: shAdd, baca: shBaca, pday: shPDay, ganti: shGanti, fid: shFid, profil: shProfil, form: doaForm, surah: shSurah, zon: shZon, ...MJ.sheets, ...AK.sheets };
   /* audio ayat demi ayat (everyayah.com, Alafasy) */
   const AU = new Audio(); let auLeft = 0;
   const p3 = n => String(n).padStart(3, '0');
@@ -948,13 +979,17 @@
     } else app.innerHTML = VIEWS[S.tab]();
     if (S.sheet) {
       // borang: jangan lukis semula masa pengguna menaip
-      const borang = S.sheet.name === 'form' || S.sheet.name === 'add' || S.sheet.name === 'profil' || S.sheet.name === 'akForm';
+      const borang = S.sheet.name === 'form' || S.sheet.name === 'add' || S.sheet.name === 'profil' || S.sheet.name === 'akForm' || S.sheet.name === 'gabung';
       if (!borang || S.sheetDirty) { const h = SH[S.sheet.name](S.sheet.o); if (!h) { S.sheet = null; sh.hidden = true; return; } sh.innerHTML = h; }
       S.sheetDirty = false; sh.hidden = false;
     } else { sh.hidden = true; sh.innerHTML = ''; }
     hydrate();
   }
+  /* tinggi ikut kad yang sedang dibuka (bukan kad paling panjang); dikira semula bila isi / fon siap dimuat */
+  const kadTinggi = g => { const k = g.children[S.kad[g.dataset.kad] || 0]; if (k && k.offsetHeight) g.style.height = k.offsetHeight + 'px'; };
+  const KADRO = new ResizeObserver(es => new Set(es.map(e => e.target.parentElement).filter(Boolean)).forEach(kadTinggi));
   function hydrate() {
+    document.querySelectorAll('.kad-g').forEach(g => { const n = S.kad[g.dataset.kad]; if (n) g.scrollLeft = n * g.clientWidth; kadTinggi(g); [...g.children].forEach(k => KADRO.observe(k)); });
     MJ.fit(); if (document.fonts) document.fonts.ready.then(() => MJ.fit());
     document.querySelectorAll('img[data-img]:not([src])').forEach(im => { DB.imgGet(im.dataset.img).then(d => { if (d) im.src = d; }).catch(() => {}); });
   }
@@ -1051,6 +1086,30 @@
       if (isAdmin() && oleh.some(o => o.uid !== S.uid)) p.rcOk = Object.assign({}, p.rcOk, { [id]: Math.max(Date.now(), oleh.at(-1).at) });
       DB.put('prof/' + S.uid, p); toast(rcSiapa(id).length ? 'Tanda kau dibuang' : 'Dibuang dari senarai Recheck');
     },
+    gabung(el) { const p = el.dataset.p, i = gbItem(p); if (!i || !isAdmin()) return; S.gab = { mula: p, pilih: [], cari: '', t: gbTajuk(i.t) }; openSheet('gabung'); },
+    gbPilih(el) {
+      const g = S.gab, p = el.dataset.p; g.pilih = g.pilih.includes(p) ? g.pilih.filter(x => x !== p) : g.pilih.concat(p);
+      $('#gb-list').innerHTML = gbSenarai();
+      const n = g.pilih.length, ok = $('#gb-ok'); ok.disabled = n < 2; ok.textContent = n < 2 ? 'Pilih sekurang-kurangnya 2' : 'Gabung ' + n + ' kad';
+    },
+    gbSimpan() {
+      const g = S.gab, t = val('gb-t'), its = g.pilih.map(gbItem).filter(Boolean); if (!isAdmin()) return;
+      if (!t) return toast('Isi tajuk'); if (its.length < 2) return toast('Pilih sekurang-kurangnya 2');
+      const id = uidNew(), kad = [], tag = new Set(), src = (its[0].kad ? kadDari(its[0])[0] : its[0]) || {};
+      its.forEach(i => {
+        const p = i._p, lid = p.slice(4); (i.tag || []).forEach(x => tag.add(x)); delete i._p;
+        if (i._id) delete i._id;
+        if (i.kad) { kadDari(i).forEach(k => { kad.push(k._id); DB.merge('lib/' + k._id, { dlm: id }); }); DB.del('lib/' + lid); }   // doa yang dah bergabung: kadnya masuk ikut turutan
+        else if (p.startsWith('cad/')) { kad.push(lid); DB.put('lib/' + lid, Object.assign(bersihCad(i), { dlm: id })); DB.del('cad/' + lid); }
+        else { kad.push(lid); DB.merge('lib/' + lid, { dlm: id }); }
+      });
+      DB.put('lib/' + id, { t, cat: its[0].cat || 'Harian', sub: its[0].sub || '', slot: '', src: src.src || 'kongsi', tag: [...tag], kad, at: Date.now() });
+      closeSheet(); S.doaCat = 'Semua'; S.cari = ''; S.open = id; S.kad[id] = 0; render(); requestAnimationFrame(() => document.querySelector('.kad-g')?.closest('.row')?.scrollIntoView({ block: 'start' })); toast(kad.length + ' kad digabung');
+    },
+    pisah(el) {
+      const id = el.dataset.id, i = lib(id); if (!isAdmin() || !i || !i.kad || !confirm('Pisahkan semula kad-kad ni?')) return;
+      kadDari(i).forEach(k => DB.merge('lib/' + k._id, { dlm: '' })); DB.del('lib/' + id); S.open = ''; render(); toast('Kad dipisahkan');
+    },
     dtag(el) {
       const p = el.dataset.p, t = el.dataset.t; if (!isAdmin()) return;
       const on = (p.startsWith('lib/') ? lib(p.slice(4)) : DB.get(p) || {})?.tag || [];
@@ -1140,8 +1199,9 @@
     lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, bersihCad(c)); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
     tolak(el) { if (isAdmin() && confirm('Tolak cadangan ni? Ia akan dibuang.')) { DB.del('cad/' + el.dataset.id); toast('Ditolak'); } },
     padam(el) {
-      if (!isAdmin() || !confirm('Padam doa ni untuk semua orang?')) return;
-      const id = el.dataset.id;
+      const id = el.dataset.id, kd = kadDari(lib(id) || {});
+      if (!isAdmin() || !confirm(kd.length ? 'Padam doa ni dan semua ' + kd.length + ' kad di dalamnya untuk semua orang? (Pisahkan = simpan kad berasingan)' : 'Padam doa ni untuk semua orang?')) return;
+      kd.forEach(k => { if (SEED[k._id]) DB.put('lib/' + k._id, { hapus: 1, at: Date.now() }); else DB.del('lib/' + k._id); });
       if (SEED[id]) DB.put('lib/' + id, { hapus: 1, at: Date.now() }); else DB.del('lib/' + id);   // item terbina: tanda dipadam
       S.open = ''; if (S.sheet) closeSheet(); toast('Dipadam');
     },
@@ -1312,8 +1372,15 @@
       if (t.id === 'f-file') { S.formImg = await resize(f, 900, 0.7); if (S.formImg.length > 380000) S.formImg = await resize(f, 700, 0.55); $('#f-prev').innerHTML = `<img class="arimg" src="${S.formImg}" alt="">`; }
     } catch (e) { toast('Gambar tak dapat dibaca'); }
   });
+  document.addEventListener('scroll', ev => {             // swipe kad gabungan: ingat kedudukan, gerakkan titik
+    const g = ev.target; if (!g.classList || !g.classList.contains('kad-g') || !g.clientWidth) return;
+    const n = Math.round(g.scrollLeft / g.clientWidth); if (n === (S.kad[g.dataset.kad] || 0)) return;
+    S.kad[g.dataset.kad] = n; kadTinggi(g); [...g.nextElementSibling.children].forEach((t, k) => t.classList.toggle('on', k === n));
+  }, true);
   document.addEventListener('input', ev => {            // jana nama Jawi masa menaip nama, selagi Jawi belum disentuh
     if (ev.target.id === 'd-cari') { S.cari = ev.target.value; S.open = ''; $('#doa-isi').innerHTML = doaIsi(); $('#d-padam').hidden = !S.cari; hydrate(); }
+    if (ev.target.id === 'gb-cari') { S.gab.cari = ev.target.value; $('#gb-list').innerHTML = gbSenarai(); }
+    if (ev.target.id === 'gb-t') S.gab.sendiri = true;
     if (ev.target.id === 'pf-jawi') S.jawiManual = true;
     if (ev.target.id === 'pf-name' && !S.jawiManual) { const j = $('#pf-jawi'); if (j) j.value = jawi(ev.target.value); }
   });

@@ -528,3 +528,17 @@ button.ak-tag{min-height:40px}
 .dtags{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .dtag{min-height:40px;padding:8px 14px;border-radius:12px;border:1.5px dashed var(--mute);background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:700}
 .dtag.on{border-style:solid;background:#e3b75c;border-color:#e3b75c;color:#0e1630}
+/* doa gabungan: swipe kad + helaian pilih (14 Dis 2026, Mira: tiada pill nombor) */
+.kad-g{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.kad-g::-webkit-scrollbar{display:none}
+.kad-s{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:0 2px;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:8px}
+.kad-e{align-self:flex-start;margin:0}
+.kad-t{display:flex;justify-content:center;gap:7px;padding:4px 0}.kad-t i{width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.35}.kad-t i.on{opacity:1;background:var(--brass)}
+.gb-r{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line,#8884);padding:11px 2px;color:var(--ink);font:inherit}
+.gb-r .sm{display:block}.gb-n{flex:0 0 30px;height:30px;border-radius:50%;border:2px solid var(--brass);display:grid;place-items:center;font-weight:800}
+.gb-r.on .gb-n{background:var(--brass);color:var(--bg)}
+#gb-list{max-height:42vh;overflow-y:auto}.btn:disabled{opacity:.5}
+.f-isi:not([hidden]){display:contents}
+.row:has(.kad-g){scroll-margin-top:calc(90px + env(safe-area-inset-top,0px))}
+.kad-g{align-items:flex-start;overflow-y:hidden;transition:height .2s}
+@media (prefers-reduced-motion:reduce){.kad-g{transition:none}}
