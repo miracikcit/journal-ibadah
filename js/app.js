@@ -932,16 +932,17 @@
   const gbPilihan = () => Object.keys(gab().no).filter(gbItem).sort((a, b) => gab().no[a] - gab().no[b]);
   const gbTajuk = t => String(t || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
   const gbLulus = () => libAll().filter(i => String(i._id).startsWith('tg-') && !i.kad && (i.at || 0) > Date.now() - 30 * 864e5).sort((a, b) => (a.at || 0) - (b.at || 0));   // doa Telegram yang dah lulus tapi belum digabung
-  const gbPilih = n => Array.from({ length: Math.max(20, DB.list('cad/').length + 5, n) + 1 }, (_, k) => `<option value="${k}"${k === n ? ' selected' : ''}>${k || '–'}</option>`).join('');
+  const gbPilih = n => Array.from({ length: Math.max(20, DB.list('cad/').length + 5, n, ...Object.values(gab().no).map(x => x + 1)) + 1 }, (_, k) => `<option value="${k}"${k === n ? ' selected' : ''}>${k || '–'}</option>`).join('');
   function gbKotak(id) { const n = gab().no[id] || 0; return `<label class="gb-k"><select class="gb-n ${n ? 'on' : ''}" data-gb="${esc(id)}" aria-label="Nombor gabung">${gbPilih(n)}</select><span class="sm">Nombor<br>gabung</span></label>`; }
   function gbSegar() {               // kemas kotak dan bar tanpa lukis semula skrin (kedudukan bacaan kekal)
     const g = gab(); DB.ls.set('gabNo', g.no);
     document.querySelectorAll('[data-gb]').forEach(s => { const n = g.no[s.dataset.gb] || 0; s.innerHTML = gbPilih(n); s.classList.toggle('on', !!n); });
     gbBar();
   }
-  function gbNombor(id, n) {         // nombor dah dipakai = bertukar tempat
+  function gbNombor(id, n) {         // nombor dah dipakai: kad bernombor = bertukar tempat, kad baru = diselit dan yang lain turun satu
     const g = gab(), lama = g.no[id], lain = Object.keys(g.no).find(x => x !== id && g.no[x] === n);
-    if (n && lain) { if (lama) g.no[lain] = lama; else delete g.no[lain]; }
+    if (n && lain && lama) g.no[lain] = lama;
+    else if (n && lain) { let m = n, x = lain; while (x) { const k = m + 1, y = Object.keys(g.no).find(z => z !== x && z !== id && g.no[z] === k); g.no[x] = k; x = y; m = k; } }
     if (n) g.no[id] = n; else delete g.no[id];
     gbSegar();
   }
