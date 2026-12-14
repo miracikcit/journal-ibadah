@@ -548,7 +548,8 @@
       : `<button class="btn ghost" data-act="form">${adm ? '+ Tambah' : 'Cadang doa'}</button>`;
     const atas = buka ? '<div class="lekat">' + head('Doa', '', kanan) + '</div>' :
       skyHead('Doa', 'Doa harian dan niat', '<div class="btns">' + kanan + modeBtn() + '</div>');
-    return atas + lamaBox + inbox +
+    const gb = adm && !buka && gbCalon().length > 1 ? '<button class="btn ghost wide" data-act="gabung">Gabung doa</button>' : '';
+    return atas + lamaBox + gb + inbox +
       (mineCad.length ? `<p class="sm">${mineCad.length} cadangan kau sedang menunggu kelulusan.</p>` : '');
   }
   function doaIsi() {
@@ -925,18 +926,30 @@
       <button class="btn ghost wide" data-act="tutup">Tutup</button><p class="sm" style="text-align:center">Versi ${esc(window.JI_CONFIG.version)}</p></div>`;
   const shRejab = () => `<div class="in">${head('Malam 1 Rejab', 'List 20 doa', '<button class="btn ghost" data-act="tutup">Tutup</button>')}${[1, 2].map(n => `<img class="tnf" src="img/rejab-${n}.jpg" alt="List doa bahagian ${n}">`).join('')}</div>`;
   /* Gabung: tekan doa ikut turutan bacaan, nombor = susunan swipe */
-  const gbItem = p => { const i = p.startsWith('cad/') ? DB.get(p) : lib(p.slice(4)); return i && Object.assign(i, { _p: p }); };
+  const gbItem = p => { const id = p.slice(4); let i = p.startsWith('cad/') ? DB.get(p) : null; if (!i) { i = lib(id); p = 'lib/' + id; } return i && Object.assign(i, { _p: p }); };   // cad yang baru diluluskan orang lain = ambil dari lib
+  const gbPilihan = () => Object.keys(S.gab.no).sort((a, b) => S.gab.no[a] - S.gab.no[b]);
+  // calon: menunggu lulus + doa Telegram yang dah lulus (30 hari), ikut turutan gambar dihantar
+  const gbCalon = () => DB.list('cad/').map(c => Object.assign(c, { _p: 'cad/' + c._id, cad: 1 })).concat(libAll().filter(i => String(i._id).startsWith('tg-') && !i.kad && (i.at || 0) > Date.now() - 30 * 864e5).map(i => Object.assign(i, { _p: 'lib/' + i._id }))).sort((a, b) => (a.at || 0) - (b.at || 0));
   const gbTajuk = t => String(t || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
   function gbSenarai() {
-    const g = S.gab, mula = gbItem(g.mula) || {}, kunci = ringkas(gbTajuk(mula.t)), cari = ringkas(g.cari).split(' ').filter(Boolean);
-    const semua = DB.list('cad/').map(c => Object.assign(c, { _p: 'cad/' + c._id, cad: 1 })).concat(libAll().filter(i => !i.zikir && i.cat !== 'Amalan').map(i => Object.assign(i, { _p: 'lib/' + i._id })));
-    const list = semua.filter(i => g.pilih.includes(i._p) || (cari.length ? cari.every(k => ringkas(i.t).includes(k)) : i._p === g.mula || i.cad || (kunci && ringkas(i.t).includes(kunci))));
-    list.sort((a, b) => (b._p === g.mula) - (a._p === g.mula));
-    return list.slice(0, 60).map(i => { const n = g.pilih.indexOf(i._p) + 1; return `<button class="gb-r ${n ? 'on' : ''}" data-act="gbPilih" data-p="${esc(i._p)}" aria-pressed="${!!n}"><span class="gb-n">${n || ''}</span><span class="grow"><span class="ttl">${esc(tajuk(i.t))}</span><span class="sm">${i.cad ? 'Menunggu lulus' : 'Dah ada dalam app'}${i.rumi ? ' · ' + esc(String(i.rumi).slice(0, 60)) : ''}</span></span></button>`; }).join('') || '<p class="empty">Tiada doa dijumpai.</p>';
+    const g = S.gab, mula = (g.mula && gbItem(g.mula)) || {}, kunci = ringkas(gbTajuk(mula.t)), cari = ringkas(g.cari).split(' ').filter(Boolean);
+    const calon = gbCalon(), ada = new Set(calon.map(i => i._p));
+    const semua = calon.concat(libAll().filter(i => !i.zikir && i.cat !== 'Amalan' && !ada.has('lib/' + i._id)).map(i => Object.assign(i, { _p: 'lib/' + i._id })));
+    const list = semua.filter(i => g.no[i._p] || (cari.length ? cari.every(k => ringkas(i.t + ' ' + (i.rumi || '')).includes(k)) : ada.has(i._p) || i._p === g.mula || (kunci && ringkas(i.t).includes(kunci)))).slice(0, 60);
+    const had = Math.max(10, list.length);
+    return list.map(i => { const n = g.no[i._p] || 0; return `<div class="gb-r ${n ? 'on' : ''}"><select class="gb-n" data-gb="${esc(i._p)}" aria-label="Nombor untuk ${esc(tajuk(i.t))}"><option value="0">–</option>${Array.from({ length: had }, (_, k) => `<option${k + 1 === n ? ' selected' : ''}>${k + 1}</option>`).join('')}</select><button class="gb-b" data-act="gbPilih" data-p="${esc(i._p)}" aria-pressed="${!!n}"><span class="ttl">${esc(tajuk(i.t))}</span><span class="sm">${i.cad ? 'Menunggu lulus' : 'Dah lulus'}${i.rumi ? ' · ' + esc(String(i.rumi).slice(0, 90)) : ''}</span></button></div>`; }).join('') || '<p class="empty">Tiada doa dijumpai.</p>';
+  }
+  function gbNombor(p, n) {          // nombor dah dipakai = bertukar tempat
+    const g = S.gab, lama = g.no[p], lain = Object.keys(g.no).find(x => x !== p && g.no[x] === n);
+    if (n && lain) { if (lama) g.no[lain] = lama; else delete g.no[lain]; }
+    if (n) g.no[p] = n; else delete g.no[p];
+    $('#gb-list').innerHTML = gbSenarai();
+    const ps = gbPilihan(), ok = $('#gb-ok'); ok.disabled = ps.length < 2; ok.textContent = ps.length < 2 ? 'Pilih sekurang-kurangnya 2' : 'Gabung ' + ps.length + ' kad';
+    if (!g.sendiri && ps.length) $('#gb-t').value = gbTajuk((gbItem(ps[0]) || {}).t);
   }
   function shGabung() {
     if (!isAdmin() || !S.gab) return '';
-    return `<div class="in">${head('Gabung doa', 'Tekan ikut turutan bacaan')}
+    return `<div class="in">${head('Gabung doa', 'Pilih nombor, atau tekan doa ikut turutan')}
       <div class="cari"><svg class="ic" aria-hidden="true"><use href="#i-cari"/></svg><input id="gb-cari" type="search" autocomplete="off" placeholder="Cari doa lain…" aria-label="Cari doa untuk digabung" value="${esc(S.gab.cari)}"></div>
       <div id="gb-list">${gbSenarai()}</div>
       ${field('gb-t', 'Tajuk', `<input id="gb-t" value="${esc(S.gab.t)}">`)}
@@ -1086,14 +1099,10 @@
       if (isAdmin() && oleh.some(o => o.uid !== S.uid)) p.rcOk = Object.assign({}, p.rcOk, { [id]: Math.max(Date.now(), oleh.at(-1).at) });
       DB.put('prof/' + S.uid, p); toast(rcSiapa(id).length ? 'Tanda kau dibuang' : 'Dibuang dari senarai Recheck');
     },
-    gabung(el) { const p = el.dataset.p, i = gbItem(p); if (!i || !isAdmin()) return; S.gab = { mula: p, pilih: [], cari: '', t: gbTajuk(i.t) }; openSheet('gabung'); },
-    gbPilih(el) {
-      const g = S.gab, p = el.dataset.p; g.pilih = g.pilih.includes(p) ? g.pilih.filter(x => x !== p) : g.pilih.concat(p);
-      $('#gb-list').innerHTML = gbSenarai();
-      const n = g.pilih.length, ok = $('#gb-ok'); ok.disabled = n < 2; ok.textContent = n < 2 ? 'Pilih sekurang-kurangnya 2' : 'Gabung ' + n + ' kad';
-    },
+    gabung(el) { const p = el.dataset.p || '', i = p ? gbItem(p) : {}; if (!i || !isAdmin()) return; S.gab = { mula: p, no: {}, cari: '', t: gbTajuk(i.t) }; openSheet('gabung'); },
+    gbPilih(el) { const p = el.dataset.p, no = S.gab.no, pakai = Object.values(no); let n = 1; while (pakai.includes(n)) n++; gbNombor(p, no[p] ? 0 : n); },
     gbSimpan() {
-      const g = S.gab, t = val('gb-t'), its = g.pilih.map(gbItem).filter(Boolean); if (!isAdmin()) return;
+      const g = S.gab, t = val('gb-t'), its = gbPilihan().map(gbItem).filter(Boolean); if (!isAdmin()) return;
       if (!t) return toast('Isi tajuk'); if (its.length < 2) return toast('Pilih sekurang-kurangnya 2');
       const id = uidNew(), kad = [], tag = new Set(), src = (its[0].kad ? kadDari(its[0])[0] : its[0]) || {};
       its.forEach(i => {
@@ -1372,6 +1381,7 @@
       if (t.id === 'f-file') { S.formImg = await resize(f, 900, 0.7); if (S.formImg.length > 380000) S.formImg = await resize(f, 700, 0.55); $('#f-prev').innerHTML = `<img class="arimg" src="${S.formImg}" alt="">`; }
     } catch (e) { toast('Gambar tak dapat dibaca'); }
   });
+  document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.gb && S.gab) gbNombor(ev.target.dataset.gb, +ev.target.value); });
   document.addEventListener('scroll', ev => {             // swipe kad gabungan: ingat kedudukan, gerakkan titik
     const g = ev.target; if (!g.classList || !g.classList.contains('kad-g') || !g.clientWidth) return;
     const n = Math.round(g.scrollLeft / g.clientWidth); if (n === (S.kad[g.dataset.kad] || 0)) return;

@@ -534,8 +534,9 @@ button.ak-tag{min-height:40px}
 .kad-s{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:0 2px;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:8px}
 .kad-e{align-self:flex-start;margin:0}
 .kad-t{display:flex;justify-content:center;gap:7px;padding:4px 0}.kad-t i{width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.35}.kad-t i.on{opacity:1;background:var(--brass)}
-.gb-r{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line,#8884);padding:11px 2px;color:var(--ink);font:inherit}
-.gb-r .sm{display:block}.gb-n{flex:0 0 30px;height:30px;border-radius:50%;border:2px solid var(--brass);display:grid;place-items:center;font-weight:800}
+.gb-r{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:9px 2px}
+.gb-b{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;color:var(--ink);font:inherit}.gb-b .ttl,.gb-b .sm{display:block}
+.gb-n{flex:0 0 54px;width:54px;height:46px;border-radius:14px;border:2px solid var(--brass);background:transparent;color:var(--ink);font:inherit;font-size:18px;font-weight:800;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;padding:0}
 .gb-r.on .gb-n{background:var(--brass);color:var(--bg)}
 #gb-list{max-height:42vh;overflow-y:auto}.btn:disabled{opacity:.5}
 .f-isi:not([hidden]){display:contents}
