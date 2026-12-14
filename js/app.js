@@ -512,10 +512,12 @@
     if (S.doaCat === 'Semua') list = list.slice().sort((a, b) => DOA_CATS.indexOf(a.cat) - DOA_CATS.indexOf(b.cat));   // sort stabil: susunan dalam kategori kekal
     return list;
   }
+  /* doa dari Telegram (doa_auto.py Mac mini): `dari` + `semak` hanya untuk kotak Menunggu lulus, tak ikut masuk senarai doa */
+  const bersihCad = c => { const d = Object.assign({}, c); delete d.semak; delete d.dari; return d; };
   function doaAtas(buka) {
     const adm = isAdmin(), cad = DB.list('cad/');
     const inbox = adm && cad.length ? `<div class="box"><span class="lbl">Menunggu lulus (${cad.length})</span>${cad.map(c => `<div class="row" style="align-items:flex-start;flex-direction:column;gap:6px">
-        <span class="ttl">${esc(tajuk(c.t))}</span><span class="sm">Dari ${esc((DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${bacaan(c)}
+        <span class="ttl">${esc(tajuk(c.t))}</span><span class="sm">Dari ${esc(c.dari ? c.dari + ' (Telegram)' : (DB.get('prof/' + c.by) || {}).name || 'ahli')} · ${esc(c.cat || '')}</span>${c.semak ? `<div class="nota"><b>Semak:</b> ${esc(c.semak)}</div>` : ''}${bacaan(c)}
         <div class="btns"><button class="btn" data-act="lulus" data-id="${esc(c._id)}">Lulus</button><button class="btn ghost" data-act="form" data-cad="${esc(c._id)}">Betulkan</button><button class="btn warn" data-act="tolak" data-id="${esc(c._id)}">Tolak</button></div></div>`).join('')}</div>` : '';
     const mineCad = !adm ? cad.filter(c => c.by === S.uid) : [];
     const lama = adm && !DB.ls.get('lamaTutup', 0) ? DB.lama() : [];
@@ -1081,7 +1083,7 @@
       }
       const adm = isAdmin();
       const it = Object.assign({}, old, f, { img });
-      delete it._p; delete it._id;
+      delete it._p; delete it._id; delete it.semak; delete it.dari;
       if (it.cat !== 'Niat') delete it.sub;
       if (adm) {
         DB.put('lib/' + (el.dataset.id || uidNew()), it);
@@ -1107,7 +1109,7 @@
       render();
     },
     lamaTutup() { DB.ls.set('lamaTutup', 1); render(); },
-    lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, c); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
+    lulus(el) { const c = DB.get('cad/' + el.dataset.id); if (!c || !isAdmin()) return; DB.put('lib/' + el.dataset.id, bersihCad(c)); DB.del('cad/' + el.dataset.id); toast('Diluluskan'); },
     tolak(el) { if (isAdmin() && confirm('Tolak cadangan ni? Ia akan dibuang.')) { DB.del('cad/' + el.dataset.id); toast('Ditolak'); } },
     padam(el) {
       if (!isAdmin() || !confirm('Padam doa ni untuk semua orang?')) return;
